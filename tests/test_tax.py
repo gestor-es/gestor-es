@@ -306,6 +306,7 @@ class WarningsYears(unittest.TestCase):
                 self.assertTrue(after[0].startswith("Verifactu уже обязателен: срок наступил 06.10.2028"), after[0])
                 for w in before + after:
                     self.assertIn("не формирует записи Verifactu", w)
+                    self.assertIn("aeat-verifactu-plazo-2028", w)
 
     def test_reta_year_without_tables_says_which_year_was_used(self):
         con, s = setup(reta_base=95098, reta_start="2020-01-01")

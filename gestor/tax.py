@@ -1262,8 +1262,8 @@ def warnings(con, s, year) -> list:
     # DF 4.ª RD 1007/2023 (RDL 43/2026) → DF 4.ª.1.b) RD 238/2026: 24 months after Orden HAC/1028/2026 came into force on 06.10.2026
     start = date(2028, 10, 6)
     msg = _("Verifactu обязателен с {date} — и для autónomos, и для SL. Этот сервис пока не формирует записи Verifactu. "
-            "[[verifactu-rd1007-2023,verifactu-rdl43-2026]]") if today < start else \
+            "[[verifactu-rd1007-2023,verifactu-rdl43-2026,aeat-verifactu-plazo-2028]]") if today < start else \
         _("Verifactu уже обязателен: срок наступил {date} — и для autónomos, и для SL. Этот сервис не формирует записи Verifactu. "
-          "[[verifactu-rd1007-2023,verifactu-rdl43-2026]]")
+          "[[verifactu-rd1007-2023,verifactu-rdl43-2026,aeat-verifactu-plazo-2028]]")
     w.append(msg.format(date=f"{start:%d.%m.%Y}"))
     return w

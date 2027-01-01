@@ -193,7 +193,7 @@
     "summary_es": "El RRSIF se aplica a quienes usan sistemas de facturación y son contribuyentes del IS, empresarios en el IRPF, no residentes con establecimiento permanente o entidades en régimen de atribución de rentas. Quedan excluidos los acogidos al SII. El artículo 3.1.a establece excepciones para las entidades total o parcialmente exentas del IS.",
     "status": "verified",
     "practice": [],
-    "checked": "2026-10-08"
+    "checked": "2027-01-01"
   },
   "verifactu-rdl43-2026": {
     "kind": "law",
@@ -209,12 +209,29 @@
     "summary_en": "Invoicing software must comply with the RRSIF (Verifactu) from 06.10.2028. The deadline is the same for autónomos and SL. The earlier deadlines of RDL 15/2025 no longer apply.",
     "summary_es": "Los sistemas de facturación deben cumplir el RRSIF (Verifactu) desde el 06.10.2028. El plazo es el mismo para autónomos y SL. Los plazos anteriores del RDL 15/2025 ya no se aplican.",
     "status": "interpretation",
-    "status_note": "Закон не печатает саму дату: gestor посчитал её по трём нормам. Orden HAC/1028/2026 опубликован в BOE 05.10.2026 и вступил в силу 06.10.2026; 24 месяца с этого дня — 06.10.2028. RDL 43/2026 утверждён Конгрессом 22.12.2026 (BOE-A-2026-27040).",
-    "status_note_en": "The law does not print the date itself: gestor calculated it from three rules. Orden HAC/1028/2026 was published in the BOE on 05.10.2026 and came into force on 06.10.2026; 24 months from that day is 06.10.2028. Congress ratified RDL 43/2026 on 22.12.2026 (BOE-A-2026-27040).",
-    "status_note_es": "La norma no indica la fecha exacta: gestor la ha calculado a partir de tres normas. La Orden HAC/1028/2026 se publicó en el BOE el 05.10.2026 y entró en vigor el 06.10.2026; 24 meses desde ese día son el 06.10.2028. El Congreso convalidó el RDL 43/2026 el 22.12.2026 (BOE-A-2026-27040).",
+    "status_note": "В самом законе даты нет: он отсылает к сроку в 24 месяца. Orden HAC/1028/2026 опубликован в BOE 05.10.2026 и вступил в силу 06.10.2026, поэтому срок — 06.10.2028. AEAT подтверждает: программы нужно адаптировать «antes del 6 de octubre de 2028». RDL 43/2026 утверждён Конгрессом 22.12.2026 (BOE-A-2026-27040).",
+    "status_note_en": "The law does not print the date: it refers to a period of 24 months. Orden HAC/1028/2026 was published in the BOE on 05.10.2026 and came into force on 06.10.2026, so the date is 06.10.2028. The AEAT confirms it: systems must be adapted «antes del 6 de octubre de 2028». Congress ratified RDL 43/2026 on 22.12.2026 (BOE-A-2026-27040).",
+    "status_note_es": "La ley no escribe la fecha: remite a un plazo de 24 meses. La Orden HAC/1028/2026 se publicó en el BOE el 05.10.2026 y entró en vigor el 06.10.2026, por lo que la fecha es el 06.10.2028. La AEAT lo confirma: hay que adaptar los sistemas «antes del 6 de octubre de 2028». El Congreso convalidó el RDL 43/2026 el 22.12.2026 (BOE-A-2026-27040).",
     "practice": [],
     "checked": "2027-01-01",
     "valid_from": "2026-11-26"
+  },
+  "aeat-verifactu-plazo-2028": {
+    "kind": "aeat",
+    "ref": "AEAT, nota informativa sobre el plazo de adaptación de los SIF (10.12.2026)",
+    "title_ru": "AEAT подтверждает срок Verifactu: раньше 6 октября 2028 года",
+    "title_en": "The AEAT confirms the Verifactu deadline: before 6 October 2028",
+    "title_es": "La AEAT confirma el plazo de Verifactu: antes del 6 de octubre de 2028",
+    "url": "https://sede.agenciatributaria.gob.es/Sede/iva/sistemas-informaticos-facturacion-verifactu/nota-informativa-ampliacion-plazo-adaptacion-facturacion.html",
+    "quote_es": "De acuerdo con la modificación introducida por el Real Decreto-ley 43/2026, de 24 de noviembre, se amplía el plazo que tienen los obligados tributarios para adaptar sus sistemas informáticos de facturación (SIF) de los que sean usuarios a los requisitos del Reglamento de sistemas informáticos de facturación (RRSIF). En base al nuevo plazo aprobado, los obligados tributarios deberán tener adaptados sus SIF antes del 6 de octubre de 2028.",
+    "quote_ru": "В соответствии с изменением, внесённым Королевским декретом-законом 43/2026 от 24 ноября, продлевается срок, в который налогоплательщики должны адаптировать используемые ими программы выставления счетов (SIF) к требованиям регламента о таких программах (RRSIF). Исходя из нового утверждённого срока, налогоплательщики должны адаптировать свои SIF раньше 6 октября 2028 года.",
+    "quote_en": "Under the amendment introduced by Real Decreto-ley 43/2026, of 24 November, taxpayers have more time to adapt the invoicing software (SIF) they use to the requirements of the Regulation on invoicing software (RRSIF). Based on the new approved deadline, taxpayers must have their SIF adapted before 6 October 2028.",
+    "summary_ru": "AEAT прямо называет дату: программы для счетов должны быть готовы раньше 06.10.2028, то есть не позже 05.10.2028. Разных сроков для autónomos и SL на странице нет.",
+    "summary_en": "The AEAT states the date: invoicing software must be ready before 06.10.2028, that is, by 05.10.2028 at the latest. The page sets no different deadlines for autónomos and SL.",
+    "summary_es": "La AEAT indica la fecha: los sistemas de facturación deben estar adaptados antes del 06.10.2028, es decir, como tarde el 05.10.2028. La página no distingue entre autónomos y SL.",
+    "status": "verified",
+    "practice": [],
+    "checked": "2027-01-01"
   },
   "aeat-verifactu-faq-propio": {
     "kind": "aeat",
