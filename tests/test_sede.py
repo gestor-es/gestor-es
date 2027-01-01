@@ -2,6 +2,7 @@
 import unittest
 
 from gestor import sede, tax
+from scripts import dr_extract
 from tests.test_tax import client, expense, invoice, setup
 
 
@@ -23,6 +24,13 @@ class SpecTest(unittest.TestCase):
                     pos += f["len"]
                 if p["declared_length"]:
                     self.assertEqual(pos - 1, p["declared_length"], f"{name} {page}")
+
+    def test_box_numbers_match_the_extractor(self):
+        for name in ("130", "303-2026", "151-2023"):
+            for page, p in sede.spec(name)["pages"].items():
+                for f in p["fields"]:
+                    self.assertEqual(dr_extract.box(f["desc"]), f["box"], f"{name} {page} {f['pos']}")
+        self.assertIsNone(dr_extract.box("Rectificativa (casilla [69] anterior - casilla [112] anterior) (A)"))
 
 
 class FieldTest(unittest.TestCase):
