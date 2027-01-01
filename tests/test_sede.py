@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from gestor import db, sede, tax
+from gestor import db, i18n, sede, tax
 from gestor.mcp import Gestor
 from gestor.web import make_app, next_step
 from scripts import dr_extract
@@ -218,6 +218,7 @@ class Files303ByYear(unittest.TestCase):
                             self.assertEqual(a.get(key, b.get(key)).strip(" 0"), "")
 
     def test_303_only_for_years_with_a_layout(self):
+        self.addCleanup(i18n.current.reset, i18n.current.set("ru"))  # calling the MCP method directly leaves the profile's language set
         con, s = setup()
         for year in (2025, 2028):
             f = next(f for _, fs in tax.forms(con, s, year) for f in fs if f["modelo"] == "303")
