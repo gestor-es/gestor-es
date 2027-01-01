@@ -96,15 +96,18 @@ class EveryCitationResolves(unittest.TestCase):
                 con.close()
             app = make_app(data)
             for entity in ("general", "beckham", "sl", "cuenta"):
-                for path in ("/", "/taxes?year=2026", "/settings", "/expenses/new", "/invoices/1", "/sources", "/guide"):
+                for path in ("/", "/taxes?year=2026", "/taxes?year=2027", "/settings", "/expenses/new", "/invoices/1", "/sources", "/guide"):
                     with self.subTest(entity=entity, path=path):
                         status, html = get(app, path, entity)
                         self.assertEqual(status, "200 OK")
-                        self.assertNotIn("источник не найден", html)
+                        self.assertNotIn("cite missing", html)
                         self.assertRegex(html, r'class=src |class="cite |<div class=explain>.*?href="/sources#')
             taxes = get(app, "/taxes?year=2026", "general")[1]  # annual orders: only the 2026 one applies
             self.assertIn("Orden PJC/297/2026", taxes)
             self.assertNotIn("Orden PJC/178/2025", taxes)
+            taxes = get(app, "/taxes?year=2027", "general")[1]  # its rates are still used until the 2027 one is published
+            for ref in ("RDL 46/2026", "DT 43.ª LGSS", "Orden PJC/297/2026"):
+                self.assertIn(ref, taxes)
 
 
 if __name__ == "__main__":

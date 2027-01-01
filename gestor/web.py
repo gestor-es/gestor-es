@@ -1339,8 +1339,9 @@ def settings(req):
                                f'{" checked" if s.get(name) else ""}> {label}</label>')
     year = date.today().year
     rate = tax._known(tax.RETA_RATE, year)[0]
-    rate_origin = _("сумма ставок приказа о взносах") if year in tax.RETA_MAX_BASE else \
-        _("MEI по закону, остальные ставки — из последнего приказа о взносах")
+    rate_origin = (_("сумма ставок приказа о взносах") if year in tax.RETA_ORDEN else
+                   _("MEI по закону, остальные ставки — из последнего приказа о взносах") if year in tax.RETA_MEI else
+                   _("ставка {used} года: ставки {year} года в gestor ещё нет").format(used=max(tax.RETA_RATE), year=year))
     sl = s["kind"] == "sl"
     sl_band = f"""<div class=band>{_('Только для SL')}</div>
 {chk('sl_small_incn', _('Оборот SL за прошлый год меньше 1 млн €'))}
@@ -1403,11 +1404,11 @@ def settings(req):
 {field(_('Alta в RETA'), 'reta_start', s['reta_start'], type='date', id='f-reta_start')}
 {field(_('Текущая база RETA, €/мес (пусто — минимальная)'), 'reta_base', fmt_num(s['reta_base']) if s.get('reta_base') else '', id='f-reta_base')}
 {explain(_('Базу вы выбираете в Import@ss. Взнос = база × {rate} % ({origin}). После года TGSS сверит базу с вашим реальным доходом '
-           'и доначислит или вернёт разницу.').format(rate=rate, origin=rate_origin), sources.for_year(['orden-pjc-178-2025', 'orden-pjc-297-2026', 'reta-rdl46-2026'], year)
+           'и доначислит или вернёт разницу.').format(rate=rate, origin=rate_origin), tax.reta_rate_sources(year)
          + ['rd2064-1995-46', 'rd2064-1995-45', 'tgss-importass-base'])}
 {chk('tarifa_plana', _('Льготный взнос RETA (tarifa plana, cuota reducida)'))}
-{explain(_('80 €/мес закон прямо устанавливает для 2023–2025 годов и для 2027 года. Сумму на 2026 год закон не называет: gestor считает 80 €, сверьте с TGSS.'),
-         ['leta-38ter', 'reta-rdl13-2022-dt5', 'reta-rdl46-2026'])}
+{explain(_('80 €/мес закон прямо устанавливает для 2023–2025 годов и с 2027 года. Сумму на 2026 год закон не называет: gestor считает 80 €, сверьте с TGSS.'),
+         ['leta-38ter', 'reta-rdl13-2022-dt5', 'reta-rdl46-2026-cuota'])}
 <div class=band>Certificado censal AEAT</div>
 {field(_('Дата certificado (Sede → Mis datos censales → Mis obligaciones)'), 'censo_date', s['censo_date'], type='date')}
 {''.join(f'<label class=check><input type=checkbox name=censo_{k} value=1{" checked" if k in s["censo"] else ""}> {h(v)}</label>' for k, v in CENSO.items())}
@@ -1616,7 +1617,7 @@ def sources_page(req):
 <table class=trust><tbody>
 <tr><td class=num>{len(allsrc)}</td><td>{_('<b>источников</b> — законы, регламенты, разъяснения AEAT и TGSS, ответы DGT и решения судов, на которых держатся расчёты gestor.')}</td></tr>
 <tr><td class=num>{counts['verified']}</td><td>{stamp_text('verified')} {_('правило написано в тексте источника дословно — его можно проверить по испанской цитате в карточке.')}</td></tr>
-<tr><td class=num>{counts['interpretation']}</td><td>{stamp_text('interpretation')} {_('одной фразы нет: gestor сложил вывод из нескольких норм (например, ставку RETA 31,5 % — из пяти ставок приказа). В карточке написано, как именно.')}</td></tr>
+<tr><td class=num>{counts['interpretation']}</td><td>{stamp_text('interpretation')} {_('одной фразы нет: gestor сложил вывод из нескольких норм (например, полную ставку RETA — из пяти отдельных ставок). В карточке написано, как именно.')}</td></tr>
 <tr><td class=num>{counts['disputed']}</td><td>{stamp_text('disputed')} {_('закон молчит или его применение к вам неоднозначно. gestor выбрал осторожный вариант; эти места собраны ниже, в «Где закон неясен».')}</td></tr>
 </tbody></table>
 <p class="small gaps">{toc}</p>

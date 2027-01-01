@@ -60,6 +60,7 @@ RETA_MAX_BASE = {2025: "4909.50", 2026: "5101.20"}
 RETA_RATE = {2025: D("31.4"), 2026: D("31.5"), 2027: D("31.6")}  # 2027: MEI by law + the other 2026 rates, annual Orden pending
 RETA_MEI = {2025: D("0.8"), 2026: D("0.9"), 2027: D("1")}
 RETA_SOCIETARIO_MIN = {2025: "1000", 2026: "1424.40"}
+RETA_ORDEN = {2025: "orden-pjc-178-2025", 2026: "orden-pjc-297-2026"}
 TARIFA_PLANA = 80_00
 
 # SL Impuesto sobre Sociedades (kb/sociedad-limitada.md)
@@ -653,6 +654,12 @@ def reg_months(s, year) -> D:
     return full + D(dim - start.day + 1) / dim
 
 
+def reta_rate_sources(year) -> list:
+    """Cards behind the total rate: the Orden of the year; until it is published, the law that sets the MEI and the last Orden."""
+    orden, published = _known(RETA_ORDEN, year)
+    return [orden] if published else ["reta-rdl46-2026", "lgss-dt43-mei", orden]
+
+
 def reta_estimate(con, s, year, net_annual: int, paid_reta: int) -> dict:
     """Art. 308 LGSS: N = (IRPF net + own cuotas) × 0.93 (0.97 societario); R = N / regularizable days × 30 (kb/reta.md)."""
     a = net_annual + paid_reta
@@ -661,9 +668,10 @@ def reta_estimate(con, s, year, net_annual: int, paid_reta: int) -> dict:
     total_d, reg_d = reta_days(s, year)
     r = D(n) * 30 / (reg_d or total_d or 365)  # unrounded until the tramo is chosen
     name, lo, hi = reta_tramo(year, r)
-    if societario:
-        floor = cents(D(_known(RETA_SOCIETARIO_MIN, year)[0]) * 100)
-        lo, hi = max(lo, floor), max(hi, floor)
+    floor = cents(D(_known(RETA_SOCIETARIO_MIN, year)[0]) * 100) if societario else 0
+    lo, hi = max(lo, floor), max(hi, floor)
+    used = max(RETA_MAX_BASE)
+    pending = year > used  # the Orden of the year will raise the top base and the societario minimum
     rate, exact = _known(RETA_RATE, year)
     cuota = pct(lo, rate)
     chosen = s.get("reta_base") or 0
@@ -671,32 +679,41 @@ def reta_estimate(con, s, year, net_annual: int, paid_reta: int) -> dict:
                "(дней в RETA: {days}, из них регуляризуемых: {reg_days}) → tramo {tramo}.")
              .format(amount=fmt(a), pct='3' if societario else '7', monthly=fmt(cents(r)), days=total_d, reg_days=reg_d, tramo=name),
              _("Базу меняют в Import@ss до 6 раз в год (с 1 марта, мая, июля, сентября, ноября, января).")]
-    if not exact:
+    rate_year = max((y for y in RETA_RATE if y <= year), default=min(RETA_RATE))
+    if not exact and rate_year > used:
+        notes.append(_("Таблиц RETA за {year} в gestor нет (не опубликованы или не внесены): ставка взята за {rate_year} год, "
+                       "максимальная база tramos G11 и G12 — за {used} год.").format(year=year, rate_year=rate_year, used=used))
+    elif not exact:
         notes.append(_("Таблиц RETA за {year} в gestor нет (не опубликованы или не внесены) — расчёт по таблицам {used} года: "
-                       "tramos, базы, ставка.").format(year=year, used=max((y for y in RETA_RATE if y <= year), default=min(RETA_RATE))))
-    elif year not in RETA_MAX_BASE:
-        used = max(RETA_MAX_BASE)
+                       "tramos, базы, ставка.").format(year=year, used=rate_year))
+    elif pending:
         notes.append(_("Ставка {rate} % за {year} год посчитана по закону: MEI {mei} %, остальные ставки — как в {used} году. "
                        "Приказ о взносах на {year} год в gestor ещё не внесён, поэтому максимальная база tramos G11 и G12 взята за {used} год. "
-                       "[[reta-rdl46-2026,lgss-dt43-mei]]").format(rate=rate, year=year, mei=RETA_MEI[year], used=used))
-        if societario:
-            notes.append(_("Минимальная база societario на {year} год зависит от SMI и ещё не подтверждена — взята база {used} года: {amount}. "
-                           "[[orden-pjc-297-2026]]").format(year=year, used=used, amount=fmt(floor)))
+                       "[[reta-rdl46-2026,lgss-dt43-mei,orden-pjc-297-2026]]").format(rate=rate, year=year, mei=RETA_MEI[year], used=used))
+    if pending and societario:
+        notes.append(_("Минимальная база societario на {year} год зависит от SMI и ещё не подтверждена — взята база {used} года: {amount}. "
+                       "[[orden-pjc-297-2026]]").format(year=year, used=used, amount=fmt(floor)))
     delta = 0
     if total_d > reg_d:
         text = _("Tarifa plana: {days} дн. фиксированная cuota 80 € + MEI, за них регуляризации нет. "
-                 "На {year} год 80 € прямо устанавливает закон. [[reta-rdl46-2026,leta-38ter]]") if year == 2027 else \
+                 "С 2027 года 80 € прямо устанавливает закон. [[reta-rdl46-2026-cuota,leta-38ter]]") if year >= 2027 else \
             _("Tarifa plana: {days} дн. фиксированная cuota 80 € + MEI, за них регуляризации нет. "
               "80 € закон прямо называет для 2023–2025 годов; на 2026 год сумму сверьте с TGSS. [[leta-38ter]]")
-        notes.append(text.format(days=total_d - reg_d, year=year))
+        notes.append(text.format(days=total_d - reg_d))
     if reg_d and chosen:
         if chosen < lo:
             delta = cents(D(pct(lo - chosen, rate)) * reg_months(s, year))
             notes.append(_("Ваша база {base} ниже минимума tramo {minimum} → ожидаемая доплата при регуляризации ≈ {amount}. [[rd2064-1995-46]]")
                          .format(base=fmt(chosen), minimum=fmt(lo), amount=fmt(delta)))
+        elif chosen > hi and pending and hi in (floor, cents(D(RETA_MAX_BASE[used]) * 100)):
+            notes.append(_("Ваша база выше последнего известного максимума tramo: {maximum}, {used} год. Вернут ли разницу, можно сказать "
+                           "только после приказа о взносах на {year} год. [[rd2064-1995-46]]").format(maximum=fmt(hi), used=used, year=year))
         elif chosen > hi:
             delta = -cents(D(pct(chosen - hi, rate)) * reg_months(s, year))
             notes.append(_("Ваша база выше максимума tramo → ожидаемый возврат ≈ {amount}. [[rd2064-1995-46]]").format(amount=fmt(-delta)))
+        elif pending and societario:
+            notes.append(_("Ваша база внутри tramo. Регуляризации не будет, если минимальная база societario на {year} год не окажется выше {base}. "
+                           "[[rd2064-1995-46]]").format(year=year, base=fmt(chosen)))
         else:
             notes.append(_("Ваша база внутри tramo — регуляризации не будет. [[rd2064-1995-46]]"))
     elif reg_d:
