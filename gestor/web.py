@@ -1068,6 +1068,7 @@ BOX_RU = {  # plain words under the Spanish label (Russian or English; none in S
     "Total volumen de operaciones (Art. 121 Ley IVA)": N_("оборот за год"),
     # 130
     "Rendimiento neto": N_("чистый доход"), "20 por 100 del importe de la casilla 03": N_("20 % от чистого дохода"),
+    "19 por 100 del importe de la casilla 03": N_("19 % от чистого дохода"),
     "A deducir: De los trimestres anteriores": N_("авансы, уплаченные в прошлых кварталах"),
     N_("Retenciones e ingresos a cuenta soportados (с 1 января)"): N_("удержания клиентов с 1 января"),
     "Pago fraccionado previo del trimestre": N_("аванс до вычетов"),

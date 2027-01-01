@@ -298,6 +298,63 @@ class Holidays(unittest.TestCase):
 
 
 
+class Rate130(unittest.TestCase):
+    """Art. 101.11 LIRPF from 2027: 19 % by the turnover of year − 2."""
+
+    def box_04(self, year=2027, before=(), **settings):
+        """10 000 € of income in Q1 → GDJ 500 → casilla 03 = 9 500 €."""
+        con, s = setup(**settings)
+        us = client(con, "US")
+        for day, amount in before:
+            invoice(con, us, day, amount, "extra_eu")
+        invoice(con, us, f"{year}-02-01", "10000", "extra_eu")
+        quarters = tax.forms_130(con, s, year)
+        boxes = [next(b for b in f["boxes"] if b[0] == "04") for f in quarters]
+        self.assertEqual(len({b[1:] for b in boxes}), 1)
+        return boxes[0][1], boxes[0][2], quarters[0]["notes"]
+
+    def test_new_activity_19(self):
+        for start in ("2026-10-01", "2027-01-10"):
+            with self.subTest(start):
+                label, amount, notes = self.box_04(activity_start=start)
+                self.assertEqual((label, amount), ("19 por 100 del importe de la casilla 03", 1805_00))
+                self.assertIn("2025", notes[0])
+        self.assertEqual(self.box_04(activity_start="", reta_start="2027-01-10")[1], 1805_00)
+
+    def test_until_2026_nothing_changes(self):
+        for year in (2025, 2026):
+            with self.subTest(year):
+                self.assertEqual(self.box_04(year, activity_start=f"{year}-01-10"), ("20 por 100 del importe de la casilla 03", 1900_00, []))
+
+    def test_turnover_limit(self):
+        for amount, expected in (("249999.99", 1805_00), ("250000", 1900_00)):
+            with self.subTest(amount):
+                self.assertEqual(self.box_04(before=[("2025-06-01", amount)])[1], expected)
+
+    def test_only_year_minus_2_counts(self):
+        self.assertEqual(self.box_04(before=[("2025-06-01", "50000"), ("2026-06-01", "400000")])[1], 1805_00)
+
+    def test_first_year_turnover_is_annualised(self):
+        # start 2025-07-01 → 184 days: 130 000 × 365 / 184 = 257 880,43; 126 000 × 365 / 184 = 249 945,65
+        for amount, expected, full_year in (("130000", 1900_00, "257.880,43"), ("126000", 1805_00, "249.945,65")):
+            with self.subTest(amount):
+                _, box, notes = self.box_04(before=[("2025-08-01", amount)], activity_start="2025-07-01")
+                self.assertEqual(box, expected)
+                self.assertIn(full_year, notes[0])
+
+    def test_unknown_turnover_20_with_reason(self):
+        _, amount, notes = self.box_04(activity_start="2020-01-01")
+        self.assertEqual(amount, 1900_00)
+        self.assertIn("оборот неизвестен", notes[0])
+
+    def test_expenses_before_the_start_are_not_activity(self):
+        con, s = setup(activity_start="2026-01-10")
+        expense(con, "2025-12-20", "900", "equipment")
+        rate, note = tax.rate_130(con, s, 2027)
+        self.assertEqual(rate, 19)
+        self.assertIn("не было деятельности", note)
+
+
 class RegionScales(unittest.TestCase):
     def cuota_0546(self, region, year=2025):
         """42 000 € income, no expenses → GDJ 2 000 (cap) → base 40 000 €."""
