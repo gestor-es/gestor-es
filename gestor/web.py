@@ -1270,27 +1270,30 @@ def year_amounts_text(d: dict) -> str:
 
 
 def salary_years(text: str) -> dict:
-    """'2027 30000 1950 4600' per line (gross, own social security, IRPF withheld) → {'2027': {...}} in cents; the last amount is optional."""
+    """'2027 30000 1950 4600' per line (gross, own social security, IRPF withheld) → {'2027': {...}} in cents; without the last one, withheld is None."""
     out = {}
     for line in text.splitlines():
         parts = line.split()
         if not parts:
             continue
-        if len(parts) not in (3, 4) or not re.fullmatch(r"\d{4}", parts[0]):
+        if len(parts) not in (3, 4) or not re.fullmatch("20[0-9]{2}", parts[0]):
             raise ValueError(_("строка {line}: нужно {shape}").format(line=repr(line), shape=_("«год зарплата взносы удержания»")))
-        year, (gross, ss, withheld) = parts[0], [parse_money(p) for p in [*parts[1:], "0"][:3]]
-        if min(gross, ss, withheld) < 0:
+        year, gross, ss, withheld = parts[0], *map(parse_money, parts[1:3]), parse_money(parts[3]) if len(parts) == 4 else None
+        if min(gross, ss, withheld or 0) < 0:
             raise ValueError(_("строка {line}: сумма не может быть отрицательной").format(line=repr(line)))
         if year in out:
             raise ValueError(_("строка {line}: этот год уже указан; сложите суммы всех работодателей").format(line=repr(line)))
-        if ss + withheld > gross:
+        if ss * 10 > gross:
+            raise ValueError(_("строка {line}: взносы больше 10 % зарплаты, а обычно они около 6,5 %; проверьте порядок сумм: {shape}")
+                             .format(line=repr(line), shape=_("«год зарплата взносы удержания»")))
+        if ss + (withheld or 0) > gross:
             raise ValueError(_("строка {line}: взносы и удержания больше зарплаты; проверьте порядок сумм").format(line=repr(line)))
         out[year] = {"gross": gross, "ss": ss, "withheld": withheld}
     return out
 
 
 def salary_text(d: dict) -> str:
-    return "\n".join(" ".join([y, *(fmt_num(v[k]) for k in ("gross", "ss", "withheld"))]) for y, v in sorted(d.items()))
+    return "\n".join(" ".join([y, *(fmt_num(v[k]) for k in ("gross", "ss", "withheld") if v[k] is not None)]) for y, v in sorted(d.items()))
 
 
 CENSO = {"303": "IVA trimestral (303)", "130": "IRPF pago fraccionado (130)", "111": "Retenciones e ingresos a cuenta (111)",
@@ -1416,6 +1419,7 @@ def settings(req):
 <label>{_('Зарплата по годам: «год зарплата взносы удержания»')}<textarea name=salary rows=2 placeholder="2027 30000,00 1950,00 4600,00">{h(salary_text(s['salary']))}</textarea></label>
 {explain(_('Если у вас есть и работа по найму, прибыль облагается по более высокой ставке: gestor учтёт зарплату в оценке Renta, но не в 130 и RETA. '
            'Впишите суммы за год из certificado de retenciones: зарплату до вычетов, ваши взносы в Seguridad Social и удержанный IRPF. '
+           'Соблюдайте этот порядок: в certificado удержания стоят раньше взносов, а взносы — это расходы по art. 19.2. Если удержаний не было, поставьте 0. '
            'Если работодателей несколько, сложите суммы; для текущего года поставьте прогноз. В режиме Beckham и для SL поле не используется.'), ['lirpf-48', 'lirpf-19'])}
 <div class=band>{_('Деятельность')}</div>
 {field(_('Alta в Hacienda (Modelo 036/037)'), 'activity_start', s['activity_start'], type='date', id='f-activity_start')}

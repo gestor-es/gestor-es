@@ -109,7 +109,9 @@ FIELDS_DOC = (
     "censo: space-separated obligations with ALTA in the certificado censal, of 303 130 111 115 roi; series: invoice number format, "
     "e.g. FACT-{YYYY}-{NNNNN}; activity_kind: profesional|empresarial; new_activity_irpf_7, tarifa_plana, sl_small_incn, "
     "sl_emergente: true|false; reta_base: euros; iva_carry, sl_200_cuotas: lines «YYYY amount»; irnr_paid: lines «YYYY 1T amount»; "
-    "salary: a job next to the activity, only for the Modelo 100, lines «YYYY gross own-social-security IRPF-withheld», totals of all employers.")
+    "salary: a job next to the activity, only for the Modelo 100, lines «YYYY gross own-social-security IRPF-withheld», totals of all "
+    "employers, in this order (the certificado de retenciones prints the withholdings before the social security); 0 when nothing was "
+    "withheld, no last amount when it is unknown.")
 
 
 def tool(name, description, props=None, required=(), read=False, profile=True):

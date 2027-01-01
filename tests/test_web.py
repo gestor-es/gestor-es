@@ -75,24 +75,27 @@ class HttpGuards(unittest.TestCase):
         self.assertEqual(call(self.app, "POST", "/settings", body=body)[0], "303 See Other")
         con = db.connect(self.data / "main.db")
         self.assertEqual(db.get_settings(con)["salary"], {"2027": {"gross": 3000000, "ss": 195000, "withheld": 460000},
-                                                          "2026": {"gross": 2800000, "ss": 182000, "withheld": 0}})
+                                                          "2026": {"gross": 2800000, "ss": 182000, "withheld": None}})
         con.close()
-        self.assertIn(">2026 28000.00 1820.00 0.00\n2027 30000.00 1950.00 4600.00</textarea>", call(self.app, "GET", "/settings")[2].decode())
+        self.assertIn(">2026 28000.00 1820.00\n2027 30000.00 1950.00 4600.00</textarea>", call(self.app, "GET", "/settings")[2].decode())
         self.assertEqual(call(self.app, "POST", "/settings", body=b"kind=autonomo&visa=none&salary=2027+30000")[0], "400 Bad Request")
 
 
 class SalaryText(unittest.TestCase):
     def test_round_trip(self):
-        text = "2026 28000.00 1820.00 0.00\n2027 30000.00 1950.00 4600.00"
+        text = "2025 27000.00 1755.00 0.00\n2026 28000.00 1820.00\n2027 30000.00 1950.00 4600.00"  # zero and left out are different
         self.assertEqual(salary_text(salary_years(text)), text)
         self.assertEqual(salary_years(" \n"), {})
 
     def test_malformed_lines_say_what_is_wrong(self):
         for line, error in (("2027 30000", "нужно"), ("27 30000 1950", "нужно"), ("2027 30 000 1950 4600", "нужно"),
                             ("2027 30000 mucho", "не число"), ("2027 30000 -1950", "отрицательной"),
-                            ("2027 1950 30000", "порядок сумм"), ("2027 30000 1950\n2027 9000 600", "уже указан")):
+                            ("0000 30000 1950", "нужно"), ("1926 30000 1950", "нужно"), ("２０２７ 30000 1950", "нужно"),
+                            ("2027 1950 30000", "порядок сумм"), ("2027 30000 4600 1950", "6,5 %"), ("2027 30000 3000.01", "6,5 %"),
+                            ("2027 30000 1950 28051", "больше зарплаты"), ("2027 30000 1950\n2027 9000 600", "уже указан")):
             with self.subTest(line), self.assertRaisesRegex(ValueError, error):
                 salary_years(line)
+        self.assertEqual(salary_years("2027 30000 3000 27000")["2027"]["ss"], 300000)  # both limits are still accepted
 
 
 class NextStep(unittest.TestCase):
@@ -100,6 +103,7 @@ class NextStep(unittest.TestCase):
         f = {"modelo": "100", "period": "0A", "year": 2026, "opens": "2027-04-01", "deadline": "2027-06-30", "result": -30000}
         self.assertIn("вернёт вам 300,00 €", next_step(f, None, "2027-05-01"))
         self.assertIn("с нулевым результатом", next_step(dict(f, result=0), None, "2027-05-01"))
+        self.assertIn("вернёт вам 300,00 €", next_step(dict(f, modelo="151"), None, "2027-05-01"))
 
 
 class DatesTest(unittest.TestCase):
