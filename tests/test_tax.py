@@ -311,6 +311,8 @@ class Rate130(unittest.TestCase):
         quarters = tax.forms_130(con, s, year)
         boxes = [next(b for b in f["boxes"] if b[0] == "04") for f in quarters]
         self.assertEqual(len({b[1:] for b in boxes}), 1)
+        if year >= 2027:
+            self.assertEqual(len({f["notes"][0] for f in quarters}), 1)
         return boxes[0][1], boxes[0][2], quarters[0]["notes"]
 
     def test_new_activity_19(self):
@@ -334,6 +336,16 @@ class Rate130(unittest.TestCase):
     def test_only_year_minus_2_counts(self):
         self.assertEqual(self.box_04(before=[("2025-06-01", "50000"), ("2026-06-01", "400000")])[1], 1805_00)
 
+    def test_turnover_is_invoices_without_iva_minus_credit_notes(self):
+        con, s = setup()
+        es = client(con, "ES")
+        invoice(con, es, "2025-06-01", "240000", "domestic", vat=21)
+        self.assertEqual(tax.rate_130(con, s, 2027)[0], 19)  # 290 400 € with IVA
+        invoice(con, es, "2025-07-01", "30000", "domestic", vat=21)
+        self.assertEqual(tax.rate_130(con, s, 2027)[0], 20)
+        invoice(con, es, "2025-08-01", "-25000", "domestic", vat=21)
+        self.assertEqual(tax.rate_130(con, s, 2027)[0], 19)
+
     def test_first_year_turnover_is_annualised(self):
         # start 2025-07-01 → 184 days: 130 000 × 365 / 184 = 257 880,43; 126 000 × 365 / 184 = 249 945,65
         for amount, expected, full_year in (("130000", 1900_00, "257.880,43"), ("126000", 1805_00, "249.945,65")):
@@ -341,11 +353,43 @@ class Rate130(unittest.TestCase):
                 _, box, notes = self.box_04(before=[("2025-08-01", amount)], activity_start="2025-07-01")
                 self.assertEqual(box, expected)
                 self.assertIn(full_year, notes[0])
+                self.assertIn("lirpf-101-11-anual", notes[0])
+        self.assertNotIn("lirpf-101-11-anual", self.box_04(before=[("2025-08-01", "130000")], activity_start="2024-07-01")[2][0])
+
+    def test_annualised_from_the_first_invoice_if_it_is_earlier(self):
+        # 2025-02-01 → 334 days: 130 000 × 365 / 334 = 142 065,87; 2025-12-20 → 12 days
+        for start in ("2025-07-01", "2026-01-10"):
+            with self.subTest(start):
+                _, box, notes = self.box_04(before=[("2025-02-01", "130000"), ("2025-08-01", "0")], activity_start=start)
+                self.assertEqual(box, 1805_00)
+                self.assertIn("142.065,87", notes[0])
+        self.assertEqual(self.box_04(before=[("2025-12-20", "240000")], activity_start="2026-01-10")[1], 1900_00)
+
+    def test_leap_reference_year(self):
+        # 125 900 × 366 / 184 = 250 431,52; with 365 days it would be 249 747,28
+        _, box, notes = self.box_04(2030, before=[("2028-08-01", "125900")], activity_start="2028-07-01")
+        self.assertEqual(box, 1900_00)
+        self.assertIn("250.431,52", notes[0])
+
+    def test_rule_applies_after_2027(self):
+        label, box, notes = self.box_04(2029, activity_start="2028-03-01")
+        self.assertEqual((label, box), ("19 por 100 del importe de la casilla 03", 1805_00))
+        self.assertIn("2027", notes[0])
 
     def test_unknown_turnover_20_with_reason(self):
-        _, amount, notes = self.box_04(activity_start="2020-01-01")
-        self.assertEqual(amount, 1900_00)
-        self.assertIn("оборот неизвестен", notes[0])
+        for start in ("2020-01-01", "2025-12-15", ""):
+            with self.subTest(start):
+                _, amount, notes = self.box_04(activity_start=start)
+                self.assertEqual(amount, 1900_00)
+                self.assertIn("оборот неизвестен", notes[0])
+                self.assertIn("в анкете", notes[0])
+
+    def test_expenses_do_not_tell_the_turnover(self):
+        con, s = setup()
+        expense(con, "2025-03-10", "1500", "equipment")
+        rate, note = tax.rate_130(con, s, 2027)
+        self.assertEqual(rate, 20)
+        self.assertIn("оборот неизвестен", note)
 
     def test_expenses_before_the_start_are_not_activity(self):
         con, s = setup(activity_start="2026-01-10")
@@ -353,6 +397,32 @@ class Rate130(unittest.TestCase):
         rate, note = tax.rate_130(con, s, 2027)
         self.assertEqual(rate, 19)
         self.assertIn("не было деятельности", note)
+
+    def test_turnover_from_the_questionnaire(self):
+        def rate(turnover, before=(), **settings):
+            _, box, notes = self.box_04(before=before, turnover=turnover, **settings)
+            return {1805_00: 19, 1900_00: 20}[box], notes[0]
+        self.assertEqual(rate({"2025": 249999_99})[0], 19)
+        self.assertEqual(rate({"2025": 250000_00})[0], 20)
+        self.assertIn("оборот неизвестен", rate({"2026": 1000_00})[1])  # another year does not count
+        number, note = rate({"2025": 300000_00}, before=[("2025-06-01", "1000")])  # wins over the invoices in gestor
+        self.assertEqual(number, 20)
+        self.assertIn("из анкеты", note)
+        self.assertNotIn("из счетов в gestor", note)
+        number, note = rate({"2025": 0}, activity_start="2025-12-15")  # a known zero
+        self.assertEqual(number, 19)
+        self.assertNotIn("неизвестен", note)
+        number, note = rate({"2025": 130000_00}, activity_start="2025-07-01")  # scaled to a full year like the invoices
+        self.assertEqual(number, 20)
+        self.assertIn("257.880,43", note)
+        self.assertEqual(rate({"2025": 300000_00}, activity_start="2026-02-01")[0], 20)  # an activity that ended before the new alta
+        self.assertIn("не было деятельности", rate({"2025": 0}, activity_start="2026-02-01")[1])
+
+    def test_sources(self):
+        con, s = setup()
+        self.assertIn("lirpf-101-11", tax.applicable(tax.BOX_SOURCES[("130", "04")], s, 2027))
+        self.assertNotIn("lirpf-101-11", tax.applicable(tax.BOX_SOURCES[("130", "04")], s, 2026))
+        self.assertIn("lirpf-101-11", tax.DUTY_INFO["130"][2])
 
 
 class RegionScales(unittest.TestCase):
@@ -390,6 +460,15 @@ class RegionScales(unittest.TestCase):
                 cuota, notes = self.cuota_0546("galicia", year)
                 self.assertEqual(cuota, expected)
                 self.assertFalse([n for n in notes if "не опубликована" in n or "без своей таблицы" in n])
+
+    def test_every_region_has_its_own_minimum_and_source(self):
+        self.assertEqual(tax.MINIMO_PERSONAL.keys() - {"state"}, tax.REGION_SCALES.keys())
+        self.assertEqual(tax.REGION_SOURCES.keys(), tax.REGION_SCALES.keys())
+        for region, card in tax.REGION_SOURCES.items():
+            with self.subTest(region):
+                s = setup(residence=[{"from": "2020-01-01", "region": region}])[1]
+                self.assertEqual(tax.applicable(tax.BOX_SOURCES[("100", "0546")], s, 2026), [card])
+                self.assertIn(card, tax.applicable(tax.FORM_SOURCES["100"], s, 2026))
 
     def test_galicia_published_cuotas(self):
         """The cuota accumulated from the lower brackets matches the published one at every limit."""

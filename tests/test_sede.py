@@ -1,7 +1,7 @@
 """Sede import files: positions and encodings from the AEAT «diseños de registro». Run: python3 -m unittest tests.test_sede -v"""
 import unittest
 
-from gestor import rules, sede, tax
+from gestor import sede, tax
 from tests.test_tax import client, expense, invoice, setup
 
 
@@ -126,7 +126,7 @@ class FilesTest(unittest.TestCase):
         self.assertEqual(int(at(p10, 1233)), f["result"])         # [43]
 
     def test_151_region_code(self):
-        self.assertEqual(sede.CCAA.keys(), rules.REGIONS.keys() - {"other"})
+        self.assertEqual(sede.CCAA.keys(), tax.REGION_SCALES.keys())
         s = dict(self.s, beckham_first_year="2026", residence=[{"from": "2025-01-01", "region": "galicia"}])
         f = next(f for _, fs in tax.forms(self.con, s, 2026) for f in fs if f["modelo"] == "151")
         self.assertEqual(at(sede.file_151(s, f).decode("iso-8859-1")[328:], 983, 2), "11")

@@ -517,26 +517,28 @@ def rate_130(con, s, year) -> tuple[D, str]:
         return D(20), ""
     ref = year - 2
     start = s.get("activity_start") or s.get("reta_start") or ""
-    invoices, turnover = sales(con, ref), None
-    if start[:4] > str(ref) and not invoices:
-        rate = D(19)
-        note = _("Ставка {rate} %: в {ref} году у вас не было деятельности. Ставку авансов {year} года закон определяет по {ref} году. "
-                 "[[lirpf-101-11]]")
-    elif invoices or purchases(con, ref):
-        turnover = sum(x["base"] for x in invoices)
-        note = _("Ставка {rate} %: оборот за {ref} год по книгам gestor — {turnover}; 19 % положены, если он меньше 250 000 €. "
-                 "Проверьте, что в gestor внесены все счета за {ref} год. [[lirpf-101-11]]")
-        if start[:4] == str(ref):
-            first, last = date.fromisoformat(start), date(ref, 12, 31)
-            turnover = cents(D(turnover) * last.timetuple().tm_yday / ((last - first).days + 1))
-            note = _("Ставка {rate} %: оборот за {ref} год по книгам gestor в пересчёте на полный год — {turnover}; 19 % положены, "
-                     "если он меньше 250 000 €. Проверьте, что в gestor внесены все счета за {ref} год. [[lirpf-101-11]]")
-        rate = D(19) if turnover < 250000_00 else D(20)
+    invoices, entered = sales(con, ref), (s.get("turnover") or {}).get(str(ref))
+    turnover = sum(x["base"] for x in invoices) if entered is None else entered
+    if start[:4] > str(ref) and not invoices and not turnover:
+        return D(19), _("Ставка {rate} %: в {ref} году у вас не было деятельности. Ставку авансов {year} года закон определяет по {ref} году. "
+                        "[[lirpf-101-11]]").format(rate=19, ref=ref, year=year)
+    if entered is None and not invoices:
+        return D(20), _("Ставка {rate} %: в gestor нет счетов за {ref} год, оборот неизвестен. Если он был меньше 250 000 €, положены 19 %: "
+                        "укажите в анкете оборот за {ref} год, даже если он был нулевым. Переплата вернётся через Renta. "
+                        "[[lirpf-101-11]]").format(rate=20, ref=ref)
+    if start:
+        start = min([start, *(x["date"] for x in invoices)])
+    if start[:4] == str(ref):
+        first, last = date.fromisoformat(start), date(ref, 12, 31)
+        turnover = cents(D(turnover) * last.timetuple().tm_yday / ((last - first).days + 1))
+        note = _("Ставка {rate} %: оборот за {ref} год в пересчёте на полный год — {turnover}; 19 % положены, если он меньше 250 000 €. "
+                 "[[lirpf-101-11,lirpf-101-11-anual]]")
     else:
-        rate = D(20)
-        note = _("Ставка {rate} %: в gestor нет книг за {ref} год, оборот неизвестен. Если он был меньше 250 000 €, положены 19 %: "
-                 "внесите счета за {ref} год или исправьте casilla 04 в Sede. Переплата вернётся через Renta. [[lirpf-101-11]]")
-    return rate, note.format(rate=rate, ref=ref, year=year, turnover=fmt(turnover))
+        note = _("Ставка {rate} %: оборот за {ref} год — {turnover}; 19 % положены, если он меньше 250 000 €. [[lirpf-101-11]]")
+    origin = _("Оборот взят из счетов в gestor: проверьте, что внесены все счета за {ref} год.") if entered is None else \
+        _("Оборот за {ref} год взят из анкеты.")
+    rate = D(19) if turnover < 250000_00 else D(20)
+    return rate, f"{note} {origin}".format(rate=rate, ref=ref, turnover=fmt(turnover))
 
 
 def forms_130(con, s, year) -> list:
@@ -1079,7 +1081,7 @@ MODELO_ABOUT = {  # one sentence: what this return is about, for someone who has
 
 DUTY_INFO = {  # modelo → (what it is, how often, rules that create the duty)
     "303": (N_("IVA за квартал"), N_("каждый квартал"), ["riva-71"]),
-    "130": (N_("Аванс IRPF: 20 % прибыли с 1 января (с 2027 года обычно 19 %)"), N_("каждый квартал"), ["lirpf-99", "rirpf-109"]),
+    "130": (N_("Аванс IRPF: 20 % прибыли с 1 января (с 2027 года обычно 19 %)"), N_("каждый квартал"), ["lirpf-99", "rirpf-109", "lirpf-101-11"]),
     "349": (N_("Сведения об операциях с бизнесом из ЕС"), N_("в квартал, когда они были"), ["riva-79", "riva-81"]),
     "111": (N_("Удержания IRPF, которые сделали вы"), N_("каждый квартал"), ["lirpf-101", "rirpf-95", "rirpf-80"]),
     "115": (N_("Удержание 19 % с аренды помещения"), N_("каждый квартал"), ["rirpf-100", "rirpf-75"]),

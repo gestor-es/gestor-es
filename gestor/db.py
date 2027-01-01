@@ -88,6 +88,7 @@ DEFAULT_SETTINGS = {
     "reta_base": 0,              # chosen monthly base, cents; 0 = minimum of the tramo
     "tarifa_plana": False,
     "activity_kind": "profesional",  # profesional (IAE sección 2) | empresarial (sección 1)
+    "turnover": {},              # {"2025": cents} sales of the year without IVA, as invoiced; wins over the invoices for the 130 rate; 0 is known
     "permit_until": "",          # residence permit expiry
     "series": "A",               # invoice number template: 'FACT-{YYYY}-{NNNNN}', or a bare prefix 'A' → A2026-0001
     "censo": [],                 # obligations with alta in the certificado censal: 303, 130, 111, 115, roi

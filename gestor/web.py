@@ -1317,6 +1317,7 @@ SETTINGS_FIELDS = {
     "activity_start": opt_date, "reta_start": opt_date, "permit_until": opt_date, "censo_date": opt_date, "birth_date": opt_date,
     "residence": residence_lines, "series": series_format,
     "activity_kind": lambda v: one_of(("profesional", "empresarial"), N_("неизвестный вид деятельности"))(v or "profesional"),
+    "turnover": year_amounts,
     "new_activity_irpf_7": flag, "tarifa_plana": flag, "sl_small_incn": flag, "sl_emergente": flag,
     "reta_base": parse_money, "iva_carry": year_amounts, "sl_200_cuotas": year_amounts,
     "irnr_paid": lambda v: year_amounts(v, quarterly=True),
@@ -1395,6 +1396,10 @@ def settings(req):
 {explain(_('Снижение 20 % — в первый прибыльный год и следующий, база до 100 000 €. Не положено за год, в котором больше половины выручки — от компании, '
            'где вы были наёмным в год перед стартом, и если в год перед стартом у вас уже была деятельность.'),
          ['lirpf-32', 'irpf-dgt-v0175-18', 'irpf-dgt-v1425-18'])}
+<label>{_('Оборот по годам, без IVA: «год сумма»')}<textarea name=turnover rows=2 placeholder="2025 48000,00">{h(year_amounts_text(s['turnover']))}</textarea></label>
+{explain(_('От оборота зависит ставка аванса 130 с 2027 года: 19 % или 20 %. Решает оборот за два года до этого: для 2027 года — за 2025. Впишите сумму счетов без IVA '
+           'как есть, даже если она равна 0: если вы начали в том году, gestor сам пересчитает её на полный год. Если все счета того года есть в gestor, оставьте поле пустым.'),
+         ['lirpf-101-11', 'lirpf-101-11-anual'])}
 {field(_('ВНЖ / виза действует до'), 'permit_until', s['permit_until'], type='date')}
 {explain(_('gestor предупредит за 120 дней до конца срока.'), rules.VISA_SOURCES.get(s['visa'], [])[-1:])}
 <div class=band>{_('RETA — соцстрах autónomo')}</div>

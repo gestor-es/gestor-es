@@ -58,6 +58,13 @@ class HttpGuards(unittest.TestCase):
         self.assertEqual(call(self.app, "POST", "/invoices/new", body=body)[0], "400 Bad Request")
         self.assertEqual(self.rows("SELECT count(*) FROM invoices")[0][0], 0)
 
+    def test_turnover_is_saved_and_shown_again(self):
+        body = "kind=autonomo&visa=none&turnover=2025+0%0D%0A2026+48.000,50".encode()
+        self.assertEqual(call(self.app, "POST", "/settings", body=body)[0], "303 See Other")
+        self.assertIn("<textarea name=turnover rows=2 placeholder=\"2025 48000,00\">2025 0.00\n2026 48000.50</textarea>",
+                      call(self.app, "GET", "/settings")[2].decode())
+        self.assertEqual(call(self.app, "POST", "/settings", body=b"kind=autonomo&visa=none&turnover=48000")[0], "400 Bad Request")
+
     def test_failed_request_leaves_books_unchanged(self):
         """The expense row is updated before the receipt file is written; if the write fails, the update is rolled back."""
         (self.data / "receipts").write_text("not a folder")  # writing the receipt will fail
