@@ -74,6 +74,6 @@ Fuentes de las reglas: `kb/*.md`.
 ## Qué no hace (a propósito)
 
 - No presenta declaraciones ante la AEAT: la presentación se hace en la Sede electrónica (Cl@ve / certificado electrónico). gestor da las casillas y el fichero para «Importar». El usuario pulsa «Firmar y enviar».
-- No genera registros Verifactu (obligatorio para autónomos desde 01.07.2027; se ha anunciado un aplazamiento a 10.2028).
+- No genera registros Verifactu (obligatorio para autónomos y SL desde el 06.10.2028).
 - No calcula dividendos, ahorro, hijos, hipoteca, deducciones autonómicas, reserva de capitalización, OSS (369), 720/721: solo recordatorios.
 - 349: el desglose mensual y los registros de rectificación de periodos anteriores se hacen a mano (el servicio avisa).
