@@ -45,6 +45,12 @@ for _r in ("asturias", "madrid", "cataluna", "andalucia"):  # unchanged in 2026
 MINIMO_PERSONAL = {"state": 5550, "valencia": 6105, "asturias": 6105, "madrid": D("5956.65"), "cataluna": 5550,
                    "andalucia": 5790}  # 2025/2026, under 65
 
+# Employment income (kb/irpf-autonomo.md): other expenses (art. 19.2.f LIRPF) and the limits under which the law lowers the tax on a salary:
+# net of social security (art. 20, from 2024) and gross (DA 61.ª).
+WORK_OTHER_EXPENSES = 2000_00
+WORK_REDUCTION_BELOW = 19747_50
+WORK_DEDUCTION_BELOW = {2025: 18276_00, 2026: 20048_45, 2027: 23171_89}
+
 BECKHAM_GENERAL = [(0, "24"), (600000, "47")]
 GDJ_RATE, GDJ_CAP = D("0.05"), 2000_00  # gastos de difícil justificación, 2025/2026
 
@@ -536,6 +542,34 @@ def forms_130(con, s, year) -> list:
     return out
 
 
+def employment(s, year) -> dict | None:
+    """Salary of the year from the questionnaire, with its net income (art. 19 LIRPF); None without one."""
+    job = s.get("salary", {}).get(str(year))
+    if not job or not job["gross"]:
+        return None
+    before_other = job["gross"] - job["ss"]
+    other = min(WORK_OTHER_EXPENSES, before_other)
+    low = before_other < WORK_REDUCTION_BELOW or job["gross"] < _known(WORK_DEDUCTION_BELOW, year)[0]
+    return job | {"other": other, "net": before_other - other, "low": low}
+
+
+def employment_notes(job: dict, salary_tax: int, activity_tax: int) -> list:
+    notes = []
+    if not job["withheld"]:
+        notes.append(_("Удержания работодателя не указаны, поэтому результат включает и налог с самой зарплаты, {amount}. "
+                       "Впишите удержанный IRPF в анкете. [[lirpf-79]]").format(amount=fmt(salary_tax)))
+    if activity_tax < 0:
+        notes.append(_("Убыток деятельности уменьшает налог с зарплаты на {amount}. [[lirpf-48]]").format(amount=fmt(-activity_tax)))
+    else:
+        notes.append(_("Зарплата и прибыль складываются в одну базу. Из-за деятельности налог за год выше на {amount}: столько нужно на IRPF "
+                       "с прибыли, включая авансы 130 и удержания клиентов. [[lirpf-48]]").format(amount=fmt(activity_tax)))
+    if job["low"]:
+        notes.append(_("При такой зарплате закон снижает налог, если другие доходы не больше 6 500 €. gestor это снижение не считает: "
+                       "ниже порога налог будет меньше, а выше порога вы теряете снижение из-за деятельности, и она обойдётся дороже, "
+                       "чем показано. [[lirpf-20,lirpf-da61]]"))
+    return notes
+
+
 def irpf_annual(con, s, year, paid_130: int, projected_130: int = 0) -> dict:
     """paid_130: advances actually filed (filings table); projected_130: computed but not yet filed."""
     n = net_ytd(con, year, date(year, 12, 31))
@@ -549,8 +583,8 @@ def irpf_annual(con, s, year, paid_130: int, projected_130: int = 0) -> dict:
     elif not first and (s.get("activity_start") or "0")[:4] >= str(year - 1):
         notes.append(_("Новая деятельность: возможно, положена reducción 20 % (art. 32.3). Если в прошлом году не было другой "
                        "деятельности и > 50 % дохода не от бывшего работодателя — укажите первый прибыльный год в настройках. [[lirpf-32]]"))
-    base = max(n["rn"] - inicio, 0)
-    st_full, st_min = scale(base, STATE_SCALE), scale(min(base, MINIMO_PERSONAL["state"] * 100), STATE_SCALE)
+    job = employment(s, year)
+    base = max((job["net"] if job else 0) + n["rn"] - inicio, 0)
     if region in REGION_SCALES:
         rscale, exact = _known(REGION_SCALES[region], year)
         rmin = MINIMO_PERSONAL[region]
@@ -560,19 +594,37 @@ def irpf_annual(con, s, year, paid_130: int, projected_130: int = 0) -> dict:
     else:
         rscale, rmin = STATE_SCALE, MINIMO_PERSONAL["state"]
         notes.append(_("Регион без своей таблицы: региональная часть посчитана по государственной шкале (приблизительно)."))
-    rg_full, rg_min = scale(base, rscale), scale(min(base, rmin * 100), rscale)
-    cuota_st, cuota_rg = st_full - st_min, rg_full - rg_min
+
+    def cuotas(b):
+        """State and regional tax on the base `b`, each after the mínimo personal."""
+        return tuple(scale(b, sc) - scale(min(b, m * 100), sc) for sc, m in ((STATE_SCALE, MINIMO_PERSONAL["state"]), (rscale, rmin)))
+
+    cuota_st, cuota_rg = cuotas(base)
     total = cuota_st + cuota_rg
-    result = total - n["withheld"] - paid_130
+    result = total - n["withheld"] - paid_130 - (job["withheld"] if job else 0)
     if projected_130:
         notes.insert(0, _("Учтены только поданные 130 ({paid}). Ещё не поданы: {projected} — "
                           "после их уплаты доплата уменьшится на эту сумму.").format(paid=fmt(paid_130), projected=fmt(projected_130)))
+    work_boxes, work_credits = [], []
+    if job:
+        salary_tax = sum(cuotas(job["net"]))
+        work_boxes = [("0003", "Rendimientos del trabajo: Retribuciones dinerarias, importe íntegro", job["gross"]),
+                      ("0013", "Rendimientos del trabajo: Cotizaciones a la Seguridad Social", job["ss"]),
+                      ("0019", "Rendimientos del trabajo: Otros gastos deducibles", job["other"]),
+                      ("0022", "Rendimientos del trabajo: Rendimiento neto", job["net"])]
+        work_credits = [("", _("Налог из-за деятельности: налог с зарплаты и прибыли минус налог с одной зарплаты"), total - salary_tax),
+                        ("0596", "Retenciones y demás pagos a cuenta: Por rendimientos del trabajo", job["withheld"])]
+        notes = employment_notes(job, salary_tax, total - salary_tax) + notes
     notes += [_("Регион за {year}: {region} (art. 72 LIRPF — где больше дней). [[lirpf-72]]")
               .format(year=year, region=_(rules.REGIONS.get(region, region))),
+              _("Расчёт для одиночки до 65 лет без детей и без доходов, кроме зарплаты и деятельности. Дети, ипотека, сбережения, "
+                "региональные вычеты (аренда жилья в Valencia/Asturias и т.п.) — добавить в Renta WEB.") if job else
               _("Расчёт для одиночки до 65 лет без детей и без иных доходов. Дети, ипотека, сбережения, региональные вычеты "
                 "(аренда жилья в Valencia/Asturias и т.п.) — добавить в Renta WEB."),
+              "" if job else _("Если у вас есть и работа по найму, налог с прибыли будет выше: впишите зарплату в анкете. [[lirpf-48]]"),
               _("Подача: Renta WEB (Modelo 100), апрель — 30 июня следующего года.")]
     return {"modelo": "100", "title": _("Renta {year} (оценка)").format(year=year), "result": result, "notes": notes, "boxes": [
+        *work_boxes,
         ("0180", "Total ingresos computables", n["income"]), ("0186", "Seguridad Social del titular de la actividad", n["exp"]["reta"]),
         ("0208", "Dotaciones del ejercicio para amortización de inmovilizado material", n["exp"]["amort"]),
         ("0218", _("Gastos fiscalmente deducibles: Suma (вкл. RETA)"), n["exp"]["total"]),
@@ -580,7 +632,7 @@ def irpf_annual(con, s, year, paid_130: int, projected_130: int = 0) -> dict:
         ("0224", "Rendimiento neto", n["rn"]),
         ("0234", "Reducción por inicio de una actividad económica", inicio), ("0435", "Base imponible general", base),
         ("0545", _("Cuota íntegra estatal (после mínimo personal)"), cuota_st), ("0546", "Cuota íntegra autonómica", cuota_rg),
-        ("0587", "Cuota líquida incrementada total", total),
+        ("0587", "Cuota líquida incrementada total", total), *work_credits,
         ("0599", "Retenciones y demás pagos a cuenta: Por rendimientos de actividades económicas", n["withheld"]),
         ("0604", "Pagos fraccionados ingresados (actividades económicas)", paid_130),
         ("0610", _("Cuota diferencial: + к доплате / − к возврату"), result)]}
@@ -848,6 +900,8 @@ BOX_SOURCES = {
     ("130", "01"): ["lirpf-28"], ("130", "02"): ["lirpf-28", "rirpf-30", "lirpf-30-reta", "amort-simplificada"],
     ("130", "04"): ["rirpf-110"], ("130", "06"): ["lirpf-101"], ("130", "13"): ["rirpf-110", "aeat-130-instr"],
     ("130", "19"): ["rirpf-110"],
+    ("100", "0003"): ["lirpf-19"], ("100", "0013"): ["lirpf-19"], ("100", "0019"): ["lirpf-19"], ("100", "0022"): ["lirpf-19"],
+    ("100", ""): ["lirpf-48", "lirpf-63"], ("100", "0596"): ["lirpf-79"],
     ("100", "0186"): ["lirpf-30-reta"], ("100", "0208"): ["amort-simplificada"], ("100", "0222"): ["rirpf-30"],
     ("100", "0234"): ["lirpf-32"], ("100", "0545"): ["lirpf-63", "lirpf-57"],
     ("100", "0546"): ["cv-escala", "ast-escala", "mad-escala", "cat-escala", "and-escala"],
