@@ -261,18 +261,16 @@ class WarningsYears(unittest.TestCase):
         with mock.patch.object(tax, "date", Fixed):
             return [w for w in tax.warnings(con, s, on.year) if w.startswith("Verifactu")]
 
-    def test_sl_gets_verifactu_with_is_date(self):
-        w = self.verifactu("sl", date(2026, 10, 13))
-        self.assertEqual(len(w), 1)
-        self.assertTrue(w[0].startswith("Verifactu для SL (плательщиков Impuesto sobre Sociedades) — с 01.01.2027."), w[0])
-        self.assertIn("перенос на 10.2028", w[0])
-
-    def test_warning_stays_after_the_date(self):
-        w = self.verifactu("autonomo", date(2027, 7, 2))
-        self.assertEqual(len(w), 1)
-        self.assertTrue(w[0].startswith("Verifactu для autónomos обязателен с 01.07.2027."), w[0])
-        self.assertIn("перенос на 10.2028", w[0])
-        self.assertTrue(self.verifactu("sl", date(2027, 1, 1))[0].startswith("Verifactu для SL (плательщиков Impuesto sobre Sociedades) обязателен с 01.01.2027."))
+    def test_verifactu_deadline_is_the_same_for_autonomos_and_sl(self):
+        """24 months after Orden HAC/1028/2026 came into force on 06.10.2026."""
+        for kind in ("autonomo", "sl"):
+            with self.subTest(kind):
+                before, after = (self.verifactu(kind, d) for d in (date(2028, 10, 5), date(2028, 10, 6)))
+                self.assertEqual((len(before), len(after)), (1, 1))
+                self.assertTrue(before[0].startswith("Verifactu обязателен с 06.10.2028 — и для autónomos, и для SL."), before[0])
+                self.assertTrue(after[0].startswith("Verifactu уже обязателен: срок наступил 06.10.2028"), after[0])
+                for w in before + after:
+                    self.assertIn("не формирует записи Verifactu", w)
 
     def test_reta_year_without_tables_says_which_year_was_used(self):
         con, s = setup(reta_base=95098, reta_start="2020-01-01")

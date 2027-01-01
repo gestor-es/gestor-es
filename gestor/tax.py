@@ -1249,14 +1249,11 @@ def warnings(con, s, year) -> list:
         if left <= 120:
             w.append(_("ВНЖ истекает {date} (через {days} дн.). Готовьте продление: справки AEAT/TGSS "
                        "«al corriente», vida laboral, декларации. [[rd1155-2024-86]]").format(date=s['permit_until'], days=left))
-    # DF 4.ª RRSIF (RDL 15/2025): IS taxpayers (art. 3.1.a) before 01.01.2027, the rest before 01.07.2027
-    start, who = (date(2027, 1, 1), _("SL (плательщиков Impuesto sobre Sociedades)")) if s["kind"] == "sl" \
-        else (date(2027, 7, 1), "autónomos")
-    msg = _("Verifactu для {who} — с {date}. Hacienda объявила перенос на 10.2028, но это ещё не норма. "
-            "Этот сервис пока не формирует записи Verifactu. [[verifactu-rd1007-2023,verifactu-rdl15-2025,verifactu-nota-2026]]") \
-        if today < start else \
-        _("Verifactu для {who} обязателен с {date}. Объявленный Hacienda перенос на 10.2028 — проверьте, вышел ли он в BOE; "
-          "если нет, срок уже наступил. Этот сервис не формирует записи Verifactu. "
-          "[[verifactu-rd1007-2023,verifactu-rdl15-2025,verifactu-nota-2026]]")
-    w.append(msg.format(who=who, date=f"{start:%d.%m.%Y}"))
+    # DF 4.ª RD 1007/2023 (RDL 43/2026) → DF 4.ª.1.b) RD 238/2026: 24 months after Orden HAC/1028/2026 came into force on 06.10.2026
+    start = date(2028, 10, 6)
+    msg = _("Verifactu обязателен с {date} — и для autónomos, и для SL. Этот сервис пока не формирует записи Verifactu. "
+            "[[verifactu-rd1007-2023,verifactu-rdl43-2026]]") if today < start else \
+        _("Verifactu уже обязателен: срок наступил {date} — и для autónomos, и для SL. Этот сервис не формирует записи Verifactu. "
+          "[[verifactu-rd1007-2023,verifactu-rdl43-2026]]")
+    w.append(msg.format(date=f"{start:%d.%m.%Y}"))
     return w
