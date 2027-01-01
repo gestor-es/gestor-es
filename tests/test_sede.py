@@ -179,11 +179,31 @@ def fields_303(data: bytes, year: int) -> dict:
     return out
 
 
+# Position of every casilla the engine fills, copied from the workbook DR303e27.xlsx and not from gestor/dr.
+POSITIONS_303_2027 = {
+    "DP30301": {"01": 209, "03": 231, "04": 287, "06": 309, "07": 326, "09": 348, "10": 365, "11": 382, "12": 399, "13": 416,
+                "14": 433, "15": 450, "27": 696, "28": 713, "29": 730, "30": 747, "31": 764, "36": 849, "37": 866, "38": 883,
+                "39": 900, "45": 1002, "46": 1019},
+    "DP30303": {"59": 12, "120": 46, "123": 80, "64": 199, "66": 221, "110": 255, "78": 272, "87": 289, "69": 340, "71": 425}}
+
+
 class Files303ByYear(unittest.TestCase):
-    def test_303_2026_files_do_not_change(self):
-        """Checksums of the files built before the 2027 layout was added."""
-        self.assertEqual({case: hashlib.sha256(b"".join(files)).hexdigest()[:16] for case, files in quarters_303(2026).items()},
-                         {"refund": "441c4c51e74b150a", "pay": "60ec1e4ffb141b5f", "empty": "219dcbeda6913da5"})
+    def test_303_files_do_not_change(self):
+        """Checksums of files compared with the workbook of their year. They also cover types, flags and reserved fields."""
+        for year, expected in ((2026, {"refund": "441c4c51e74b150a", "pay": "60ec1e4ffb141b5f", "empty": "219dcbeda6913da5"}),
+                               (2027, {"refund": "f5a4a886fb7702d2", "pay": "24e0893d4c713ed6", "empty": "ad991b51de6642f3"})):
+            with self.subTest(year):
+                self.assertEqual({case: hashlib.sha256(b"".join(files)).hexdigest()[:16] for case, files in quarters_303(year).items()}, expected)
+
+    def test_303_2027_position_of_each_casilla(self):
+        con, s = setup()
+        f = next(f for _, fs in tax.forms(con, s, 2027) for f in fs if f["modelo"] == "303")
+        self.assertEqual(f["c"].keys(), {box for page in POSITIONS_303_2027.values() for box in page})
+        text = sede.file_303(s, dict(f, c={box: int(box) for box in f["c"]})).decode("iso-8859-1")
+        for page, start in (("DP30301", 328), ("DP30303", 328 + 1581)):
+            for box, pos in POSITIONS_303_2027[page].items():
+                with self.subTest(page=page, casilla=box):
+                    self.assertEqual(at(text[start:], pos), f"{int(box):017d}")
 
     def test_303_2027_positions(self):
         files = quarters_303(2027)
@@ -195,6 +215,7 @@ class Files303ByYear(unittest.TestCase):
         self.assertEqual(at(p3, 357, 17 * 4), "0" * 17 * 4)      # reserved, [70], [109], [112]
         self.assertEqual(at(p3, 425), "N0000000000021000")       # [71]
         self.assertEqual(at(p3, 442, 1), " ")                    # there is activity
+        self.assertEqual((at(p3, 443, 84), at(p3, 595, 17), at(p3, 612, 394)), ("0" * 84, "0" * 17, " " * 394))  # reserved
         self.assertEqual(at(files["pay"][0][328 + 1581:].decode("iso-8859-1"), 425), "00000000000063000")
 
     def test_303_2027_no_activity(self):
