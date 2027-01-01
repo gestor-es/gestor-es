@@ -43,6 +43,7 @@ Sources of the rules: `kb/*.md`.
 | 21 | RETA: band and regularisation | A B C | Return for the SS → band → min./max. base → expected regularisation (to pay or to refund) against the current base, only for the months after the tarifa plana. For C: minimum base for company owners (societario). For A: note that the TGSS has not set a criterion for the 151. |
 | 22 | IVA cuotas a compensar between tax years | A B C | By default, in 4T: refund request. If you left it «a compensar», the amount is entered in the profile and goes to casilla 110 («Cuotas a compensar pendientes de períodos anteriores») of the first quarter. |
 | 23 | Libros registro | A B C | CSV book of issued and received invoices (separator `;`, BOM for Excel). |
+| 43 | Renta with a job next to the activity | B | In the questionnaire, one line per year: gross salary, your own social security contributions and the IRPF withheld. Modelo 100 adds salary and profit in one base, subtracts the employer's withholdings and shows how much tax comes from the activity, and how much from the salary itself if the employer withheld too little. The 130 and RETA do not change. The reliefs for low salaries are not calculated: a note says so. |
 
 ## Trust in the figures
 

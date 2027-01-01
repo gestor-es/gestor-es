@@ -144,13 +144,27 @@ class McpTest(unittest.TestCase):
         before = tuple(self.con.execute(f"SELECT {cols} FROM expenses WHERE id = ?", (eid,)).fetchone())
         call(self.g, "expense_save", id=eid, date="2026-03-05", supplier="Iberdrola", category="home", base="100")
         self.assertEqual(tuple(self.con.execute(f"SELECT {cols} FROM expenses WHERE id = ?", (eid,)).fetchone()), before)
-        # what `profile` returns can be written back unchanged
-        call(self.g, "profile_update", fields={"residence": ["2024-01-01 valencia", "2026-07-01 madrid"], "reta_base": 1200, "tarifa_plana": "true"})
-        s = db.get_settings(self.con)
+
+    def test_what_profile_returns_can_be_written_back_unchanged(self):
+        def update(fields):
+            self.assertIsNone(call(self.g, "profile_update", fields=fields)[1])
+            return db.get_settings(self.con)
+        s = update({"residence": ["2024-01-01 valencia", "2026-07-01 madrid"], "reta_base": 1200, "tarifa_plana": "true",
+                    "salary": ["2025 27000 1755 0", "2026 28000 1820 3900.50", "2027 30000 1950"]})
+        self.assertEqual(s["salary"], {"2025": {"gross": 2700000, "ss": 175500, "withheld": 0},
+                                       "2026": {"gross": 2800000, "ss": 182000, "withheld": 390050},
+                                       "2027": {"gross": 3000000, "ss": 195000, "withheld": None}})
         self.assertEqual((len(s["residence"]), s["reta_base"], s["tarifa_plana"]), (2, 120000, True))
         f = call(self.g, "profile")[0]["fields"]
-        call(self.g, "profile_update", fields={k: f[k] for k in ("residence", "reta_base", "tarifa_plana", "iva_carry")})
-        self.assertEqual(db.get_settings(self.con), s)
+        self.assertEqual(update({k: f[k] for k in ("residence", "reta_base", "tarifa_plana", "iva_carry", "salary")}), s)
+
+    def test_annual_total_says_when_it_includes_the_tax_on_the_salary(self):
+        annual = lambda: next(d for d in call(self.g, "declarations", year=2026)[0]["declarations"] if d["modelo"] == "100")
+        self.assertNotIn("result_label", annual())
+        for line, label in (("2026 30000 1950 600", "Result, including tax on the salary"), ("2026 30000 1950 9000", None)):
+            with self.subTest(line):
+                self.assertIsNone(call(self.g, "profile_update", fields={"lang": "en", "salary": line})[1])
+                self.assertEqual(annual().get("result_label"), label)
 
 
 if __name__ == "__main__":

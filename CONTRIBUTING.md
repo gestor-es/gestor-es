@@ -27,7 +27,7 @@ The schema is created with `CREATE TABLE IF NOT EXISTS` (`gestor/db.py`). Existi
 
 ## Every January
 
-- New IRPF state and regional scales, mínimos, RETA bases and rates (`gestor/tax.py`), each with a source card.
+- New IRPF state and regional scales, mínimos, limits of the reliefs for low salaries (art. 20 and DA 61.ª LIRPF), RETA bases and rates (`gestor/tax.py`), each with a source card.
 - AEAT calendar for the new year (deadlines and domiciliación dates) and holidays that move a deadline.
 - New diseños de registro for the Sede files (`gestor/dr/`, `scripts/dr_extract.py`); bump `DR303_YEAR` in `gestor/sede.py` only after checking the new layout.
 - Re-check the `checked` date of every source card you rely on.

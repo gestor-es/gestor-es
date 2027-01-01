@@ -67,6 +67,137 @@ class IrpfGeneral(unittest.TestCase):
         f100 = [f for f in tax.forms(con, s, 2025)[-1][1] if f["modelo"] == "100"][0]
         self.assertEqual(f100["result"], 1253805 - 239400)
 
+    def salary_example(self, **settings):
+        """kb/irpf-autonomo.md: 10 000 € of profit next to a salary of 30 000 €, state scale for both halves."""
+        con, s = setup(residence=[{"from": "2020-01-01", "region": "other"}], reta_start="2020-01-01", **settings)
+        invoice(con, client(con, "US"), "2026-03-01", "12000", "extra_eu")
+        expense(con, "2026-03-02", "2000", category="reta")
+        return con, s
+
+    def test_salary_raises_the_tax_on_the_activity(self):
+        con, s = self.salary_example(salary={"2026": {"gross": 3000000, "ss": 195000, "withheld": 460000}})
+        f = tax.irpf_annual(con, s, 2026, 100000)
+        box = {b[0]: b[2] for b in f["boxes"]}
+        self.assertEqual((box["0003"], box["0013"], box["0019"], box["0022"]), (3000000, 195000, 200000, 2605000))
+        self.assertEqual(box["0435"], 2605000 + 950000)
+        self.assertEqual(box[""], 287450)  # 2 × (1 437,25): from 26 050 to 35 550 on the state scale
+        self.assertEqual(f["result"], box["0587"] - 460000 - 100000)
+        self.assertNotIn("Удержания работодателя не указаны", " ".join(f["notes"]))
+        self.assertEqual(tax.irpf_annual(con, s, 2025, 0)["boxes"], tax.irpf_annual(con, dict(s, salary={}), 2025, 0)["boxes"])  # other year
+
+    def test_without_salary_nothing_changes(self):
+        con, s = self.salary_example()
+        f = tax.irpf_annual(con, s, 2026, 0)
+        self.assertEqual({b[0]: b[2] for b in f["boxes"]}["0587"], 75050)
+        self.assertFalse({"", "0003", "0596"} & {b[0] for b in f["boxes"]})
+        self.assertIn("впишите зарплату", " ".join(f["notes"]))
+
+    def test_salary_stays_out_of_130_and_reta(self):
+        con, s = self.salary_example()
+        job = dict(s, salary={"2026": {"gross": 3000000, "ss": 195000, "withheld": 460000}})
+        self.assertEqual(tax.forms_130(con, job, 2026), tax.forms_130(con, s, 2026))
+        reta = lambda st: next(f for f in tax.forms(con, st, 2026)[-1][1] if f["modelo"] == "RETA")
+        self.assertEqual(reta(job), reta(s))
+
+    def test_salary_is_ignored_by_beckham_and_sl(self):
+        for settings in ({"beckham_first_year": "2025"}, {"kind": "sl"}):
+            with self.subTest(**settings):
+                con, s = self.salary_example(**settings)
+                self.assertEqual(tax.forms(con, dict(s, salary={"2026": {"gross": 3000000, "ss": 195000, "withheld": 0}}), 2026), tax.forms(con, s, 2026))
+
+    def salary_notes(self, job, income=None, loss=None, year=2026):
+        """Annual form of a year with this salary (euros: gross, social security, withheld or None) next to the activity."""
+        con, s = setup(residence=[{"from": "2020-01-01", "region": "other"}], reta_start="2020-01-01")
+        if income:
+            invoice(con, client(con, "US"), f"{year}-03-01", income, "extra_eu")
+        if loss:
+            expense(con, f"{year}-03-02", loss)
+        s["salary"] = {str(year): dict(zip(("gross", "ss", "withheld"), (None if v is None else v * 100 for v in job)))}
+        return con, s, tax.irpf_annual(con, s, year, 0)
+
+    def test_result_says_how_much_of_the_tax_on_the_salary_it_includes(self):
+        # tax on the salary alone: 2 × (2 990,25 − 527,25) = 4 926,00
+        for withheld, amount, asks in ((None, "4.926,00 €", True), (0, "4.926,00 €", False), (600, "4.326,00 €", False)):
+            with self.subTest(withheld=withheld):
+                f = self.salary_notes((30000, 1950, withheld), "10000")[2]
+                self.assertIn("включает и", f["notes"][0])
+                self.assertIn(amount, f["notes"][0])
+                self.assertEqual("Впишите удержанный IRPF" in f["notes"][0], asks)
+                self.assertEqual(f["result"], 492600 + 287450 - (withheld or 0) * 100)
+                self.assertEqual(f["result_label"], "Результат, включая налог с зарплаты")
+        for withheld in (4926, 5000):
+            with self.subTest(withheld=withheld):
+                f = self.salary_notes((30000, 1950, withheld), "10000")[2]
+                self.assertNotIn("lirpf-79", " ".join(f["notes"]))
+                self.assertFalse(f.get("result_label"))
+        self.assertNotIn("lirpf-79", " ".join(self.salary_notes((7000, 455, None), "12000")[2]["notes"]))  # no tax on that salary
+
+    def test_loss_of_the_activity_lowers_the_tax_on_the_salary(self):
+        con, s, f = self.salary_notes((30000, 1950, 4926), loss="1000")
+        box = {b[0]: b[2] for b in f["boxes"]}
+        self.assertEqual((box["0224"], box["0435"]), (-100000, 2505000))
+        self.assertEqual((box[""], f["result"]), (-30000, -30000))  # 1 000 € at 30 %: a refund
+        self.assertIn("300,00 €", f["notes"][0])
+
+    def test_activity_that_does_not_change_the_tax_gets_no_amount(self):
+        for job, loss in (((30000, 1950, 4600), None), ((6000, 390, 0), "3000")):
+            with self.subTest(job):
+                notes = " ".join(self.salary_notes(job, loss=loss)[2]["notes"])
+                self.assertNotIn("0,00 €", notes)
+                self.assertNotIn("столько нужно", notes)
+                self.assertNotIn("Убыток", notes)
+
+    def test_low_salary_notes_do_not_contradict_each_other(self):
+        needs, costs_more, relief = "столько нужно", "дороже, чем показано", "lirpf-20"
+        for job, income, expected in (((18000, 1170, 1000), "10000", (False, True, True)),   # the activity can cost the relief
+                                      ((7000, 455, 0), "12000", (False, False, True)),       # the salary alone pays no tax
+                                      ((18000, 1170, 1000), None, (False, False, True)),     # no activity
+                                      ((6000, 390, 0), None, (False, False, False)),         # no tax at all
+                                      ((30000, 1950, 4600), "10000", (True, False, False))):
+            with self.subTest(job=job, income=income):
+                notes = " ".join(self.salary_notes(job, income)[2]["notes"])
+                self.assertEqual(tuple(t in notes for t in (needs, costs_more, relief)), expected)
+
+    def test_salary_next_to_the_reduction_for_a_new_activity(self):
+        con, s, _f = self.salary_notes((30000, 1950, 4600), "10000")
+        box = {b[0]: b[2] for b in tax.irpf_annual(con, dict(s, inicio_first_year="2026"), 2026, 0)["boxes"]}
+        self.assertEqual((box["0234"], box["0435"]), (190000, 2605000 + 760000))  # 20 % of the profit only, never of the salary
+        self.assertEqual(box[""], 228000)  # 7 600 € at 30 %
+
+    def test_row_without_a_casilla_has_its_own_sources(self):
+        con, s, _f = self.salary_notes((30000, 1950, 4600), "10000")
+        f = next(f for f in tax.forms(con, s, 2026)[-1][1] if f["modelo"] == "100")
+        self.assertEqual([b[1] for b in f["boxes"] if not b[0]], ["Налог из-за деятельности: налог с зарплаты и прибыли минус налог с одной зарплаты"])
+        self.assertEqual(tax.BOX_SOURCES[("100", "")], ["lirpf-48", "lirpf-63"])
+
+    def test_payments_say_what_the_annual_amount_includes(self):
+        why = lambda *a, **kw: tax.payments(*self.salary_notes(*a, **kw)[:2], 2026)["why"][("100", "year", "due")]
+        text = why((30000, 1950, 4926), "10000")
+        self.assertIn("зарплате из анкеты; налог из-за деятельности 2.874,50 €; подать до", text)
+        self.assertNotIn("не покрытый", text)
+        self.assertIn("налог с зарплаты, не покрытый удержаниями, 4.326,00 €; подать до", why((30000, 1950, 600), "10000"))
+        text = why((30000, 1950, None), loss="1000")
+        self.assertNotIn("-300", text)
+        self.assertNotIn("−300", text)
+        self.assertIn("4.926,00 €; убыток деятельности уменьшает налог на 300,00 €", text)
+        con, s, _f = self.salary_notes((30000, 1950, None), "10000")
+        self.assertNotIn("зарплате", tax.payments(con, dict(s, salary={}), 2026)["why"][("100", "year", "due")])
+
+    def test_limits_of_the_reliefs_for_low_salaries(self):
+        """Art. 20 LIRPF by income after social security; DA 61.ª by gross salary, a different limit each year."""
+        low = lambda gross, ss, year: tax.employment({"salary": {str(year): {"gross": gross, "ss": ss, "withheld": 0}}}, year)["low"]
+        for year, limit in ((2025, 18276_00), (2026, 20048_45), (2027, 23171_89)):
+            with self.subTest(year):
+                self.assertEqual(tax.WORK_DEDUCTION_BELOW[year], limit)
+        self.assertEqual((low(23171_88, 0, 2027), low(23171_89, 0, 2027)), (True, False))
+        self.assertEqual((low(20048_44, 0, 2026), low(20048_45, 0, 2026)), (True, False))
+        self.assertEqual((low(21000_00, 1252_51, 2026), low(21000_00, 1252_50, 2026)), (True, False))  # 19 747,49 and 19 747,50
+
+    def test_small_salaries(self):
+        job = lambda gross, ss: tax.employment({"salary": {"2026": {"gross": gross, "ss": ss, "withheld": 0}}}, 2026)
+        self.assertEqual((job(150000, 10000)["other"], job(150000, 10000)["net"]), (140000, 0))  # the 2 000 € never make it negative
+        self.assertIsNone(job(0, 0))
+
     def test_asturias_published_fixed_quota(self):
         """kb/irpf-autonomo.md: use published cuota fija (1 751,36 € at 17 707,20 €)."""
         self.assertEqual(tax.scale(1770723, tax.REGION_SCALES["asturias"][2025]), 175136)

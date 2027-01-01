@@ -94,6 +94,7 @@ DEFAULT_SETTINGS = {
     "censo_date": "",            # date of that certificado; empty = not compared
     "new_activity_irpf_7": False,  # 7% retención: year of start + 2 following years (profesionales)
     "inicio_first_year": "",     # first year with positive net, if art. 32.3 conditions are met (20 % reduction)
+    "salary": {},                # {"2027": {"gross", "ss", "withheld"}} cents, withheld None = not entered: a job next to the activity, for Modelo 100 only
     "iva_carry": {},             # {"2027": cents} IVA a compensar brought into the year (4T not refunded)
     "irnr_paid": {},             # {"2026-1T": cents} Modelo 210 paid voluntarily under Beckham, credited in 151
     "sl_200_cuotas": {},         # {"2025": cents} base for 202 (40.2) from each filed Modelo 200

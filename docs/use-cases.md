@@ -41,6 +41,7 @@ Fuentes de las reglas: `kb/*.md`.
 | 21 | RETA: tramo y regularización | A B C | Rendimiento para la SS → tramo → base mín./máx. → regularización esperada (a pagar o a devolver) respecto a la base actual, solo por los meses posteriores a la tarifa plana. Para C: base mínima de societario. Para A: nota de que la TGSS no ha fijado un criterio para el 151. |
 | 22 | Cuotas de IVA a compensar entre ejercicios | A B C | Por defecto, en el 4T: solicitud de devolución. Si lo dejó «a compensar», el importe se introduce en el perfil y pasa a la casilla 110 («Cuotas a compensar pendientes de períodos anteriores») del primer trimestre. |
 | 23 | Libros registro | A B C | CSV libro de facturas emitidas y recibidas (separador `;`, BOM para Excel). |
+| 43 | Renta con un empleo además de la actividad | B | En el cuestionario, una línea por año: sueldo bruto, cotizaciones propias e IRPF retenido. El Modelo 100 suma el sueldo y el beneficio en una sola base, resta las retenciones del empleador y muestra cuánto impuesto se debe a la actividad y cuánto al propio sueldo, si el empleador retuvo de menos. El 130 y el RETA no cambian. Las rebajas para sueldos bajos no se calculan: aviso. |
 
 ## Confianza en las cifras
 

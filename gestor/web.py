@@ -1077,6 +1077,11 @@ BOX_RU = {  # plain words under the Spanish label (Russian or English; none in S
     "Resultado de la autoliquidación": N_("итог"),
     # 100 / 151
     "Total ingresos computables": N_("доходы"), "Base imponible general": N_("налоговая база"),
+    "Rendimientos del trabajo: Retribuciones dinerarias, importe íntegro": N_("зарплата до вычетов"),
+    "Rendimientos del trabajo: Cotizaciones a la Seguridad Social": N_("ваши взносы из зарплаты"),
+    "Rendimientos del trabajo: Otros gastos deducibles": N_("вычет 2 000 € для работающих по найму"),
+    "Rendimientos del trabajo: Rendimiento neto": N_("чистая зарплата для налога"),
+    "Retenciones y demás pagos a cuenta: Por rendimientos del trabajo": N_("удержания работодателя"),
     "Cuota líquida incrementada total": N_("налог после вычетов"), "Cuota íntegra autonómica": N_("региональная часть налога"),
     "Retenciones y demás pagos a cuenta: Por rendimientos de actividades económicas": N_("удержания клиентов"),
     "Retenciones e ingresos a cuenta": N_("удержания клиентов"),
@@ -1119,6 +1124,7 @@ def next_step(f, done, today) -> str:
     what = (_("Подайте и оплатите: списанием со счёта (domiciliación — заканчивается на несколько дней раньше срока) или по NRC.")
             if m in PAYS and f["result"] > 0 else
             _("Подайте; платить не нужно — сумма уменьшит IVA следующего квартала.") if m == "303" and f["result"] < 0 else
+            _("Подайте; по расчёту AEAT вернёт вам {amount}.").format(amount=fmt(-f["result"])) if m in ("100", "151") and f["result"] < 0 else
             _("Подайте; это сведения, платить не нужно.") if m not in PAYS else _("Подайте с нулевым результатом."))
     return f'<div class=next><b>{_("Дальше, до {d}").format(d=h(f["deadline"]))}</b>{what} {guide}{sede}</div>'
 
@@ -1263,6 +1269,33 @@ def year_amounts_text(d: dict) -> str:
     return "\n".join(f"{y.replace('-', ' ')} {fmt_num(v)}" for y, v in sorted(d.items()))
 
 
+def salary_years(text: str) -> dict:
+    """'2027 30000 1950 4600' per line (gross, own social security, IRPF withheld) → {'2027': {...}} in cents; without the last one, withheld is None."""
+    out = {}
+    for line in text.splitlines():
+        parts = line.split()
+        if not parts:
+            continue
+        if len(parts) not in (3, 4) or not re.fullmatch("20[0-9]{2}", parts[0]):
+            raise ValueError(_("строка {line}: нужно {shape}").format(line=repr(line), shape=_("«год зарплата взносы удержания»")))
+        year, gross, ss, withheld = parts[0], *map(parse_money, parts[1:3]), parse_money(parts[3]) if len(parts) == 4 else None
+        if min(gross, ss, withheld or 0) < 0:
+            raise ValueError(_("строка {line}: сумма не может быть отрицательной").format(line=repr(line)))
+        if year in out:
+            raise ValueError(_("строка {line}: этот год уже указан; сложите суммы всех работодателей").format(line=repr(line)))
+        if ss * 10 > gross:
+            raise ValueError(_("строка {line}: взносы больше 10 % зарплаты, а обычно они около 6,5 %; проверьте порядок сумм: {shape}")
+                             .format(line=repr(line), shape=_("«год зарплата взносы удержания»")))
+        if ss + (withheld or 0) > gross:
+            raise ValueError(_("строка {line}: взносы и удержания больше зарплаты; проверьте порядок сумм").format(line=repr(line)))
+        out[year] = {"gross": gross, "ss": ss, "withheld": withheld}
+    return out
+
+
+def salary_text(d: dict) -> str:
+    return "\n".join(" ".join([y, *(fmt_num(v[k]) for k in ("gross", "ss", "withheld") if v[k] is not None)]) for y, v in sorted(d.items()))
+
+
 CENSO = {"303": "IVA trimestral (303)", "130": "IRPF pago fraccionado (130)", "111": "Retenciones e ingresos a cuenta (111)",
          "115": "Retenciones de arrendamientos (115)", "roi": "Registro de operadores intracomunitarios (ROI)"}
 
@@ -1319,6 +1352,7 @@ SETTINGS_FIELDS = {
     "new_activity_irpf_7": flag, "tarifa_plana": flag, "sl_small_incn": flag, "sl_emergente": flag,
     "reta_base": parse_money, "iva_carry": year_amounts, "sl_200_cuotas": year_amounts,
     "irnr_paid": lambda v: year_amounts(v, quarterly=True),
+    "salary": salary_years,
 }
 
 
@@ -1381,6 +1415,12 @@ def settings(req):
 <label>{_('По строке «дата регион» ({regions})').format(regions=', '.join(rules.REGIONS))}<textarea id=f-residence name=residence rows=3 placeholder="2024-03-01 madrid&#10;2027-01-15 andalucia">{h(res)}</textarea></label>
 {explain(_('Регион задаёт региональную часть IRPF. Регион года — тот, где вы прожили больше дней. Прописка сама по себе не доказательство.'),
          ['lirpf-72', 'lirpf-9', 'irpf-dgt-v1886-18'])}
+<div class=band>{_('Работа по найму')}</div>
+<label>{_('Зарплата по годам: «год зарплата взносы удержания»')}<textarea name=salary rows=2 placeholder="2027 30000,00 1950,00 4600,00">{h(salary_text(s['salary']))}</textarea></label>
+{explain(_('Если у вас есть и работа по найму, прибыль облагается по более высокой ставке: gestor учтёт зарплату в оценке Renta, но не в 130 и RETA. '
+           'Впишите суммы за год из certificado de retenciones: зарплату до вычетов, ваши взносы в Seguridad Social и удержанный IRPF. '
+           'Соблюдайте этот порядок: в certificado удержания стоят раньше взносов, а взносы — это расходы по art. 19.2. Если удержаний не было, поставьте 0. '
+           'Если работодателей несколько, сложите суммы; для текущего года поставьте прогноз. В режиме Beckham и для SL поле не используется.'), ['lirpf-48', 'lirpf-19'])}
 <div class=band>{_('Деятельность')}</div>
 {field(_('Alta в Hacienda (Modelo 036/037)'), 'activity_start', s['activity_start'], type='date', id='f-activity_start')}
 {select(_('Вид деятельности (IAE)'), 'activity_kind', {'profesional': _('Profesional (раздел 2: разработка, консалтинг)'), 'empresarial': _('Empresarial (раздел 1)')}, s['activity_kind'])}
