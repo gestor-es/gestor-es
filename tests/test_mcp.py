@@ -154,6 +154,14 @@ class McpTest(unittest.TestCase):
         call(self.g, "profile_update", fields={k: f[k] for k in ("residence", "reta_base", "tarifa_plana", "iva_carry", "salary")})
         self.assertEqual(db.get_settings(self.con), s)
 
+    def test_annual_total_says_when_it_includes_the_tax_on_the_salary(self):
+        annual = lambda: next(d for d in call(self.g, "declarations", year=2026)[0]["declarations"] if d["modelo"] == "100")
+        self.assertNotIn("result_label", annual())
+        for line, label in (("2026 30000 1950 600", "Result, including tax on the salary"), ("2026 30000 1950 9000", None)):
+            with self.subTest(line):
+                self.assertIsNone(call(self.g, "profile_update", fields={"lang": "en", "salary": line})[1])
+                self.assertEqual(annual().get("result_label"), label)
+
 
 if __name__ == "__main__":
     unittest.main()

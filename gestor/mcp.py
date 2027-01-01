@@ -163,6 +163,7 @@ TOOLS = [
     tool("invoice_draft_delete", "Delete invoice draft `id`. Issued invoices cannot be deleted.", {"id": I}, ["id"]),
     tool("declarations", "All returns of a year with deadline, result and status: filed / open / late / not open yet / no books "
          "(deadline passed, but gestor has no invoices or expenses for that year, so it cannot tell whether one was missed). "
+         "`result_label`, when present, says what the result is or includes. "
          "While the questionnaire is incomplete: `profile_incomplete` with the empty fields and only upcoming deadlines, no amounts.",
          {"year": YEAR}, ["year"], read=True),
     tool("declaration", "One return for the Sede: every casilla (Spanish label as in the Sede form, a plain label in the person's "
@@ -355,7 +356,8 @@ class Gestor:
             if missing:  # default settings: the calendar is generic, amounts and «late» would be invented
                 return {"profile_incomplete": missing, "declarations": [r for r, f, _st in rows if f["deadline"] >= today]}
             return {"regime": tax.regime_label(s, year),
-                    "declarations": [r | {"result": es(f["result"]), "status": st} for r, f, st in rows]}
+                    "declarations": [r | {"result": es(f["result"]), "status": st} | {k: f[k] for k in ("result_label",) if k in f}
+                                     for r, f, st in rows]}
 
     def _one(self, con, s, modelo, year, period):
         if missing := web.missing_fields(s):

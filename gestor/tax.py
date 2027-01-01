@@ -550,23 +550,31 @@ def employment(s, year) -> dict | None:
     before_other = job["gross"] - job["ss"]
     other = min(WORK_OTHER_EXPENSES, before_other)
     low = before_other < WORK_REDUCTION_BELOW or job["gross"] < _known(WORK_DEDUCTION_BELOW, year)[0]
-    return job | {"other": other, "net": before_other - other, "low": low}
+    return job | {"withheld": job["withheld"] or 0, "withheld_known": job["withheld"] is not None,
+                  "other": other, "net": before_other - other, "low": low}
 
 
 def employment_notes(job: dict, salary_tax: int, activity_tax: int) -> list:
     notes = []
-    if not job["withheld"]:
-        notes.append(_("Удержания работодателя не указаны, поэтому результат включает и налог с самой зарплаты, {amount}. "
-                       "Впишите удержанный IRPF в анкете. [[lirpf-79]]").format(amount=fmt(salary_tax)))
+    gap = salary_tax - job["withheld"]
+    if gap > 0:
+        notes.append((_("Результат включает и часть налога с самой зарплаты, которую не удержал работодатель: {amount}. [[lirpf-79]]")
+                      if job["withheld_known"] else
+                      _("Удержания работодателя не указаны, поэтому результат включает и налог с самой зарплаты, {amount}. "
+                        "Впишите удержанный IRPF в анкете. [[lirpf-79]]")).format(amount=fmt(gap)))
     if activity_tax < 0:
         notes.append(_("Убыток деятельности уменьшает налог с зарплаты на {amount}. [[lirpf-48]]").format(amount=fmt(-activity_tax)))
-    else:
-        notes.append(_("Зарплата и прибыль складываются в одну базу. Из-за деятельности налог за год выше на {amount}: столько нужно на IRPF "
-                       "с прибыли, включая авансы 130 и удержания клиентов. [[lirpf-48]]").format(amount=fmt(activity_tax)))
-    if job["low"]:
-        notes.append(_("При такой зарплате закон снижает налог, если другие доходы не больше 6 500 €. gestor это снижение не считает: "
-                       "ниже порога налог будет меньше, а выше порога вы теряете снижение из-за деятельности, и она обойдётся дороже, "
-                       "чем показано. [[lirpf-20,lirpf-da61]]"))
+    elif activity_tax > 0:
+        notes.append((_("Зарплата и прибыль складываются в одну базу. Без льгот для невысоких зарплат налог за год из-за деятельности "
+                        "выше на {amount}. [[lirpf-48]]") if job["low"] else
+                      _("Зарплата и прибыль складываются в одну базу. Из-за деятельности налог за год выше на {amount}: столько нужно на IRPF "
+                        "с прибыли, включая авансы 130 и удержания клиентов. [[lirpf-48]]")).format(amount=fmt(activity_tax)))
+    if job["low"] and salary_tax + activity_tax > 0:
+        notes.append(_("При такой зарплате закон снижает налог, если другие доходы, включая прибыль, не больше 6 500 €. gestor это снижение "
+                       "не считает: ниже порога налог будет меньше, чем показано, а выше порога снижение пропадает, и деятельность может "
+                       "обойтись дороже, чем показано. [[lirpf-20,lirpf-da61]]") if salary_tax > 0 and activity_tax > 0 else
+                     _("При такой зарплате закон снижает налог, если другие доходы, включая прибыль, не больше 6 500 €. gestor это снижение "
+                       "не считает: в этом случае налог будет меньше, чем показано. [[lirpf-20,lirpf-da61]]"))
     return notes
 
 
@@ -605,7 +613,7 @@ def irpf_annual(con, s, year, paid_130: int, projected_130: int = 0) -> dict:
     if projected_130:
         notes.insert(0, _("Учтены только поданные 130 ({paid}). Ещё не поданы: {projected} — "
                           "после их уплаты доплата уменьшится на эту сумму.").format(paid=fmt(paid_130), projected=fmt(projected_130)))
-    work_boxes, work_credits = [], []
+    work_boxes, work_credits, label = [], [], {}
     if job:
         salary_tax = sum(cuotas(job["net"]))
         work_boxes = [("0003", "Rendimientos del trabajo: Retribuciones dinerarias, importe íntegro", job["gross"]),
@@ -615,6 +623,8 @@ def irpf_annual(con, s, year, paid_130: int, projected_130: int = 0) -> dict:
         work_credits = [("", _("Налог из-за деятельности: налог с зарплаты и прибыли минус налог с одной зарплаты"), total - salary_tax),
                         ("0596", "Retenciones y demás pagos a cuenta: Por rendimientos del trabajo", job["withheld"])]
         notes = employment_notes(job, salary_tax, total - salary_tax) + notes
+        if salary_tax > job["withheld"]:
+            label = {"result_label": _("Результат, включая налог с зарплаты")}
     notes += [_("Регион за {year}: {region} (art. 72 LIRPF — где больше дней). [[lirpf-72]]")
               .format(year=year, region=_(rules.REGIONS.get(region, region))),
               _("Расчёт для одиночки до 65 лет без детей и без доходов, кроме зарплаты и деятельности. Дети, ипотека, сбережения, "
@@ -635,7 +645,7 @@ def irpf_annual(con, s, year, paid_130: int, projected_130: int = 0) -> dict:
         ("0587", "Cuota líquida incrementada total", total), *work_credits,
         ("0599", "Retenciones y demás pagos a cuenta: Por rendimientos de actividades económicas", n["withheld"]),
         ("0604", "Pagos fraccionados ingresados (actividades económicas)", paid_130),
-        ("0610", _("Cuota diferencial: + к доплате / − к возврату"), result)]}
+        ("0610", _("Cuota diferencial: + к доплате / − к возврату"), result)]} | label
 
 
 # ---------- Beckham (151) ----------
@@ -1246,8 +1256,13 @@ def payments(con, s, year) -> dict:
                                            + _("; подать до 30.06.{year}").format(year=year + 1))
     if "100" in annual and annual["100"][1] and employment(s, year):
         f100 = next(f for f in all_forms if f["modelo"] == "100")
-        why[("100", "year", "due")] = _("расчёт по вашим книгам и зарплате из анкеты; налог из-за деятельности {amount}; подать до {date}").format(
-            amount=fmt(next(v for k, _label, v in f100["boxes"] if not k)), date=f100["deadline"])
+        b100 = {k: v for k, _label, v in f100["boxes"]}
+        activity, gap = b100[""], b100["0587"] - b100[""] - b100["0596"]
+        why[("100", "year", "due")] = (_("расчёт по вашим книгам и зарплате из анкеты")
+                                       + (_("; налог из-за деятельности {amount}").format(amount=fmt(activity)) if activity > 0 else "")
+                                       + (_("; налог с зарплаты, не покрытый удержаниями, {amount}").format(amount=fmt(gap)) if gap > 0 else "")
+                                       + (_("; убыток деятельности уменьшает налог на {amount}").format(amount=fmt(-activity)) if activity < 0 else "")
+                                       + _("; подать до {date}").format(date=f100["deadline"]))
     high = {}
     if regime(s, year) == "beckham" and "151" in annual and year == today.year:
         inc = [0] * 8
