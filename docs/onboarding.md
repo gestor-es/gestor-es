@@ -77,6 +77,7 @@ Pregunte solo lo que no está en los documentos de los pasos 1–4. Cada pregunt
 6. Si tiene cuentas, valores o inmuebles en el extranjero por más de 50 000 € en un mismo bloque (Modelo 720, régimen general).
 7. Si trabajó por cuenta ajena para el mismo cliente antes de iniciar la actividad (reducción del 20 % para nuevos autónomos).
 8. Si comunicó a sus clientes españoles el tipo de retención del 7 %.
+9. Si la actividad ya existía dos años antes y las facturas de ese año no están en gestor: cuánto facturó ese año, sin IVA, aunque fuera 0 (tipo del 130 desde 2027: 19 % o 20 %; para 2027 cuenta 2025).
 
 ## 6. Cálculo y cotejo
 

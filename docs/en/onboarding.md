@@ -79,6 +79,7 @@ Ask only what is not in the documents from steps 1–4. Each question explains w
 6. Whether you have accounts, securities or real estate abroad worth more than 50 000 € in one block (Modelo 720, general regime).
 7. Whether you worked as an employee for the same client before you started the activity (20 % reduction for new autónomos).
 8. Whether you told your Spanish clients about the 7 % retención rate.
+9. If the activity already existed two years earlier and the invoices of that year are not in gestor: how much you invoiced that year, without IVA, even if it was 0 (rate of the 130 from 2027: 19 % or 20 %; for 2027 the year that counts is 2025).
 
 ## 6. Calculation and check
 
