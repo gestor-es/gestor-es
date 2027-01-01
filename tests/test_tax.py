@@ -120,6 +120,12 @@ class IrpfGeneral(unittest.TestCase):
         self.assertEqual((box[""], f["result"]), (-30000, -30000))  # 1 000 € at 30 %: a refund
         self.assertIn("300,00 €", f["notes"][0])
 
+    def test_payments_say_what_the_annual_amount_includes(self):
+        con, s = self.salary_example(salary={"2026": {"gross": 3000000, "ss": 195000, "withheld": 460000}})
+        why = lambda st: tax.payments(con, st, 2026)["why"][("100", "year", "due")]
+        self.assertIn("зарплате из анкеты; налог из-за деятельности 2.874,50 €", why(s))
+        self.assertNotIn("зарплате", why(dict(s, salary={})))
+
     def test_small_and_low_salaries(self):
         con, s = self.salary_example()
         note = lambda gross, ss, year=2026: any("lirpf-20" in n for n in tax.irpf_annual(

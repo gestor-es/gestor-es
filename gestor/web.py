@@ -1077,6 +1077,11 @@ BOX_RU = {  # plain words under the Spanish label (Russian or English; none in S
     "Resultado de la autoliquidación": N_("итог"),
     # 100 / 151
     "Total ingresos computables": N_("доходы"), "Base imponible general": N_("налоговая база"),
+    "Rendimientos del trabajo: Retribuciones dinerarias, importe íntegro": N_("зарплата до вычетов"),
+    "Rendimientos del trabajo: Cotizaciones a la Seguridad Social": N_("ваши взносы из зарплаты"),
+    "Rendimientos del trabajo: Otros gastos deducibles": N_("вычет 2 000 € для работающих по найму"),
+    "Rendimientos del trabajo: Rendimiento neto": N_("чистая зарплата для налога"),
+    "Retenciones y demás pagos a cuenta: Por rendimientos del trabajo": N_("удержания работодателя"),
     "Cuota líquida incrementada total": N_("налог после вычетов"), "Cuota íntegra autonómica": N_("региональная часть налога"),
     "Retenciones y demás pagos a cuenta: Por rendimientos de actividades económicas": N_("удержания клиентов"),
     "Retenciones e ingresos a cuenta": N_("удержания клиентов"),
@@ -1119,6 +1124,7 @@ def next_step(f, done, today) -> str:
     what = (_("Подайте и оплатите: списанием со счёта (domiciliación — заканчивается на несколько дней раньше срока) или по NRC.")
             if m in PAYS and f["result"] > 0 else
             _("Подайте; платить не нужно — сумма уменьшит IVA следующего квартала.") if m == "303" and f["result"] < 0 else
+            _("Подайте; по расчёту AEAT вернёт вам {amount}.").format(amount=fmt(-f["result"])) if m in ("100", "151") and f["result"] < 0 else
             _("Подайте; это сведения, платить не нужно.") if m not in PAYS else _("Подайте с нулевым результатом."))
     return f'<div class=next><b>{_("Дальше, до {d}").format(d=h(f["deadline"]))}</b>{what} {guide}{sede}</div>'
 

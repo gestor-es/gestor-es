@@ -6,7 +6,7 @@ from pathlib import Path
 
 from gestor import db
 from gestor.core import invoice_number, series_key
-from gestor.web import make_app, ru_dates, salary_text, salary_years
+from gestor.web import make_app, next_step, ru_dates, salary_text, salary_years
 
 
 def call(app, method, path, host="127.0.0.1:8765", body=b"", ctype="application/x-www-form-urlencoded"):
@@ -93,6 +93,13 @@ class SalaryText(unittest.TestCase):
                             ("2027 1950 30000", "порядок сумм"), ("2027 30000 1950\n2027 9000 600", "уже указан")):
             with self.subTest(line), self.assertRaisesRegex(ValueError, error):
                 salary_years(line)
+
+
+class NextStep(unittest.TestCase):
+    def test_annual_refund_is_not_called_a_zero_result(self):
+        f = {"modelo": "100", "period": "0A", "year": 2026, "opens": "2027-04-01", "deadline": "2027-06-30", "result": -30000}
+        self.assertIn("вернёт вам 300,00 €", next_step(f, None, "2027-05-01"))
+        self.assertIn("с нулевым результатом", next_step(dict(f, result=0), None, "2027-05-01"))
 
 
 class DatesTest(unittest.TestCase):
