@@ -370,7 +370,7 @@ Estos desplazamientos corresponden **solo a DR303e26v101**. Para 2025 se usan la
 | DP30303: reservado | 460/546, espacios | 595/17 Num, ceros; 612/394, espacios |
 | DP30304: reservado | 387/600, espacios | 387/17 Num, ceros; 404/583, espacios |
 
-El libro no explica para qué sirven los campos reservados nuevos. Los `Num` se rellenan con ceros porque la nota 2 solo admite números en ellos. De los indicadores 109–130 solo cambia la nota del 130, que ya no menciona los periodos mensuales 01 y 02; en un trimestre sigue siendo `0`.
+El libro no explica para qué sirven los campos reservados nuevos. Los `Num` se rellenan con ceros porque las reglas de cumplimentación del libro (nota 2 en DP30301, nota 1 en DP30303 y DP30304) solo admiten números en ellos. De los indicadores 109–130 solo cambia la nota del 130, que ya no menciona los periodos mensuales 01 y 02; en un trimestre sigue siendo `0`.
 
 ### 6. Aceptación, rectificación y pagos
 

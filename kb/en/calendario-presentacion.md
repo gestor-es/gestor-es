@@ -372,7 +372,7 @@ These offsets apply **only to DR303e26v101**. For 2025 use the corresponding she
 | DP30303: reserved | 460/546, spaces | 595/17 Num, zeroes; 612/394, spaces |
 | DP30304: reserved | 387/600, spaces | 387/17 Num, zeroes; 404/583, spaces |
 
-The workbook does not say what the new reserved fields are for. The `Num` ones are filled with zeroes because note 2 only allows digits in them. Of indicators 109–130 only the note of 130 changes: it no longer mentions the monthly periods 01 and 02. For a quarter it is still `0`.
+The workbook does not say what the new reserved fields are for. The `Num` ones are filled with zeroes because the filling rules of the workbook (note 2 on DP30301, note 1 on DP30303 and DP30304) only allow digits in them. Of indicators 109–130 only the note of 130 changes: it no longer mentions the monthly periods 01 and 02. For a quarter it is still `0`.
 
 ### 6. Acceptance, correction and payments
 
