@@ -108,7 +108,8 @@ FIELDS_DOC = (
     "inicio_first_year, sl_first_profit_year: YYYY; residence: lines «YYYY-MM-DD region», region one of " + "|".join(rules.REGIONS) + "; "
     "censo: space-separated obligations with ALTA in the certificado censal, of 303 130 111 115 roi; series: invoice number format, "
     "e.g. FACT-{YYYY}-{NNNNN}; activity_kind: profesional|empresarial; new_activity_irpf_7, tarifa_plana, sl_small_incn, "
-    "sl_emergente: true|false; reta_base: euros; iva_carry, sl_200_cuotas: lines «YYYY amount»; irnr_paid: lines «YYYY 1T amount».")
+    "sl_emergente: true|false; reta_base: euros; iva_carry, sl_200_cuotas: lines «YYYY amount»; irnr_paid: lines «YYYY 1T amount»; "
+    "salary: a job next to the activity, only for the Modelo 100, lines «YYYY gross own-social-security IRPF-withheld», totals of all employers.")
 
 
 def tool(name, description, props=None, required=(), read=False, profile=True):
@@ -214,7 +215,7 @@ def form(fields: dict) -> dict:
 def as_form(s: dict) -> dict:
     """The questionnaire in the shapes `profile_update` takes, so what `profile` returns can be written back unchanged."""
     return s | {"residence": "\n".join(f"{r['from']} {r['region']}" for r in s["residence"]),
-                "reta_base": core.fmt_num(s["reta_base"]) if s.get("reta_base") else ""} | {
+                "reta_base": core.fmt_num(s["reta_base"]) if s.get("reta_base") else "", "salary": web.salary_text(s["salary"])} | {
         k: web.year_amounts_text(s[k]) for k in ("iva_carry", "sl_200_cuotas", "irnr_paid")}
 
 

@@ -145,11 +145,13 @@ class McpTest(unittest.TestCase):
         call(self.g, "expense_save", id=eid, date="2026-03-05", supplier="Iberdrola", category="home", base="100")
         self.assertEqual(tuple(self.con.execute(f"SELECT {cols} FROM expenses WHERE id = ?", (eid,)).fetchone()), before)
         # what `profile` returns can be written back unchanged
-        call(self.g, "profile_update", fields={"residence": ["2024-01-01 valencia", "2026-07-01 madrid"], "reta_base": 1200, "tarifa_plana": "true"})
+        call(self.g, "profile_update", fields={"residence": ["2024-01-01 valencia", "2026-07-01 madrid"], "reta_base": 1200, "tarifa_plana": "true",
+                                                    "salary": ["2026 28000 1820 3900.50", "2027 30000 1950"]})
         s = db.get_settings(self.con)
+        self.assertEqual(s["salary"]["2026"], {"gross": 2800000, "ss": 182000, "withheld": 390050})
         self.assertEqual((len(s["residence"]), s["reta_base"], s["tarifa_plana"]), (2, 120000, True))
         f = call(self.g, "profile")[0]["fields"]
-        call(self.g, "profile_update", fields={k: f[k] for k in ("residence", "reta_base", "tarifa_plana", "iva_carry")})
+        call(self.g, "profile_update", fields={k: f[k] for k in ("residence", "reta_base", "tarifa_plana", "iva_carry", "salary")})
         self.assertEqual(db.get_settings(self.con), s)
 
 
