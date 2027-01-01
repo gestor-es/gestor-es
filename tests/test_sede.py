@@ -1,8 +1,14 @@
 """Sede import files: positions and encodings from the AEAT «diseños de registro». Run: python3 -m unittest tests.test_sede -v"""
+import hashlib
+import tempfile
 import unittest
+from pathlib import Path
 
-from gestor import sede, tax
+from gestor import db, sede, tax
+from gestor.mcp import Gestor
+from gestor.web import make_app, next_step
 from scripts import dr_extract
+from tests.test_sources import get
 from tests.test_tax import client, expense, invoice, setup
 
 
@@ -16,7 +22,7 @@ def forms(con, s, modelo):
 
 class SpecTest(unittest.TestCase):
     def test_pages_are_contiguous_and_match_declared_length(self):
-        for name in ("130", "303-2026", "151-2023"):
+        for name in ("130", "303-2026", "303-2027", "151-2023"):
             for page, p in sede.spec(name)["pages"].items():
                 pos = 1
                 for f in sorted(p["fields"], key=lambda x: x["pos"]):
@@ -26,11 +32,16 @@ class SpecTest(unittest.TestCase):
                     self.assertEqual(pos - 1, p["declared_length"], f"{name} {page}")
 
     def test_box_numbers_match_the_extractor(self):
-        for name in ("130", "303-2026", "151-2023"):
+        for name in ("130", "303-2026", "303-2027", "151-2023"):
             for page, p in sede.spec(name)["pages"].items():
                 for f in p["fields"]:
                     self.assertEqual(dr_extract.box(f["desc"]), f["box"], f"{name} {page} {f['pos']}")
-        self.assertIsNone(dr_extract.box("Rectificativa (casilla [69] anterior - casilla [112] anterior) (A)"))
+
+    def test_303_has_each_casilla_once_per_page(self):
+        for year in sede.DR303_YEARS:
+            for page, p in sede.spec(f"303-{year}")["pages"].items():
+                boxes = [f["box"] for f in p["fields"] if f["box"]]
+                self.assertEqual(len(boxes), len(set(boxes)), f"{year} {page}")
 
 
 class FieldTest(unittest.TestCase):
@@ -141,6 +152,90 @@ class FilesTest(unittest.TestCase):
         p10 = sede.file_151(s, f).decode("iso-8859-1")[3078:4428]
         self.assertEqual((int(at(p10, 1080)), int(at(p10, 1131))), (7000_00, 7000_00))  # [34] and Epígrafe B [37]
         self.assertEqual(at(p10, 1233), "N0000000000028000")      # [43] −280,00 €
+
+
+def quarters_303(year):
+    """{case: the four 303 files of the year}: books with a refund in 4T, with IVA to pay, and empty."""
+    refund, s = setup(name="Petrov, Ivan", iban="ES91 2100 0418 4502 0005 1332")
+    pay, empty = setup()[0], setup()[0]
+    us, de, es = client(refund, "US"), client(refund, "DE"), client(pay, "ES")
+    for m in (2, 5, 8, 11):
+        invoice(refund, us, f"{year}-{m:02d}-15", "6000", "extra_eu")
+        invoice(refund, de, f"{year}-{m:02d}-16", "1000", "eu_b2b")
+        expense(refund, f"{year}-{m:02d}-10", "1000", vat_kind="domestic", vat="210")
+        invoice(pay, es, f"{year}-{m:02d}-15", "3000", "domestic", vat=21)
+        expense(pay, f"{year}-{m:02d}-10", "100", vat_kind="reverse_eu", vat="21")
+    return {case: [sede.file_303(s, f) for _, fs in tax.forms(con, s, year) for f in fs if f["modelo"] == "303"]
+            for case, con in (("refund", refund), ("pay", pay), ("empty", empty))}
+
+
+def fields_303(data: bytes, year: int) -> dict:
+    """{(page, casilla or description): text} of a built file."""
+    text, out = data.decode("iso-8859-1")[328:-18], {}
+    for name in ("DP30301", "DP30303", "DP303DID"):
+        page = sede.spec(f"303-{year}")["pages"][name]
+        out |= {(name, f["box"] or f["desc"]): at(text, f["pos"], f["len"]) for f in page["fields"] if not f["desc"].startswith("Reservado")}
+        text = text[page["length"]:]
+    return out
+
+
+class Files303ByYear(unittest.TestCase):
+    def test_303_2026_files_do_not_change(self):
+        """Checksums of the files built before the 2027 layout was added."""
+        self.assertEqual({case: hashlib.sha256(b"".join(files)).hexdigest()[:16] for case, files in quarters_303(2026).items()},
+                         {"refund": "441c4c51e74b150a", "pay": "60ec1e4ffb141b5f", "empty": "219dcbeda6913da5"})
+
+    def test_303_2027_positions(self):
+        files = quarters_303(2027)
+        t = files["refund"][2].decode("iso-8859-1")
+        self.assertEqual(len(t), 328 + 1581 + 1017 + 823 + 18)
+        self.assertTrue(t.startswith("<T303020273T0000><AUX>") and t.endswith("</T303020273T0000>"))
+        p1, p3 = t[328:328 + 1581], t[328 + 1581:328 + 1581 + 1017]
+        self.assertEqual((at(p1, 1036, 1), at(p1, 1037, 520)), ("0", " " * 520))  # reserved: Num takes zeros, An takes blanks
+        self.assertEqual(at(p3, 357, 17 * 4), "0" * 17 * 4)      # reserved, [70], [109], [112]
+        self.assertEqual(at(p3, 425), "N0000000000021000")       # [71]
+        self.assertEqual(at(p3, 442, 1), " ")                    # there is activity
+        self.assertEqual(at(files["pay"][0][328 + 1581:].decode("iso-8859-1"), 425), "00000000000063000")
+
+    def test_303_2027_no_activity(self):
+        for data in quarters_303(2027)["empty"]:
+            t = data.decode("iso-8859-1")
+            p3 = t[328 + 1581:328 + 1581 + 1017]
+            self.assertEqual((at(t[328:], 13, 1), at(p3, 425), at(p3, 442, 1)), ("N", "0" * 17, "X"))
+
+    def test_303_2027_same_values_as_2026(self):
+        old, new = quarters_303(2026), quarters_303(2027)
+        for case in old:
+            for q in range(4):
+                a, b = fields_303(old[case][q], 2026), fields_303(new[case][q], 2027)
+                for key in a.keys() | b.keys():
+                    with self.subTest(case=case, quarter=q + 1, field=key):
+                        if key == ("DP30301", "Devengo (2) - Ejercicio"):
+                            self.assertEqual((a[key], b[key]), ("2026", "2027"))
+                        elif key in a and key in b:
+                            self.assertEqual(a[key], b[key])
+                        else:  # only one layout has it: gestor must not fill it
+                            self.assertEqual(a.get(key, b.get(key)).strip(" 0"), "")
+
+    def test_303_only_for_years_with_a_layout(self):
+        con, s = setup()
+        for year in (2025, 2028):
+            f = next(f for _, fs in tax.forms(con, s, year) for f in fs if f["modelo"] == "303")
+            self.assertFalse(sede.available(f))
+            with self.assertRaisesRegex(ValueError, f"2026, 2027.*{year}"):
+                sede.file_303(s, f)
+        with tempfile.TemporaryDirectory() as tmp:
+            profile = db.connect(Path(tmp) / "t.db")
+            db.save_settings(profile, s)
+            profile.close()
+            app, mcp = make_app(Path(tmp)), Gestor(Path(tmp), "t")
+            for year, offered in ((2025, False), (2026, True), (2027, True), (2028, False)):
+                with self.subTest(year=year):
+                    f = next(f for _, fs in tax.forms(con, s, year) for f in fs if f["modelo"] == "303")
+                    link = f"/sede/{year}/1T/303"
+                    self.assertEqual(link in next_step(f, None, f["deadline"]), offered)
+                    self.assertEqual(get(app, link, "t")[0][:3], "200" if offered else "404")
+                    self.assertEqual("sede_file" in mcp.declaration("303", year, "1T"), offered)
 
 
 if __name__ == "__main__":
