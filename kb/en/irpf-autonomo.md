@@ -50,6 +50,8 @@
 
 15. **Modelo 721.** From tax year 2023, including 2025–2026: virtual currencies held by a foreign key custodian that is not obliged to report in an equivalent way in Spain; in total >50 000 € at 31.12. An own non-custodial wallet/cold wallet is not included just because the blockchain is international. New return: an increase >20 000 € compared with the last return. The end of a holding declared before is also reported when the value falls below the threshold. Buying and selling for the first time in the same year before 31.12, with no earlier obligation, does not by itself require reporting the cancellation. In case of full reinvestment in other virtual currencies abroad that are declared at 31.12, the FAQ allow reporting only the final balances. Fiat money on an exchange does not become a virtual currency for the purposes of the 721. The 720 must be checked separately. Sources: [AEAT 721 obliged persons](https://sede.agenciatributaria.gob.es/Sede/todas-gestiones/impuestos-tasas/declaraciones-informativas/modelo-721-decla-sobre-monedas-extranjero/preguntas-frecuentes-sobre-modelo-721.html), [situation abroad](https://sede.agenciatributaria.gob.es/Sede/todas-gestiones/impuestos-tasas/declaraciones-informativas/modelo-721-decla-sobre-monedas-extranjero/preguntas-frecuentes-sobre-modelo-721/cuando-se-entiende-moneda-virtual-extranjero.html), [threshold](https://sede.agenciatributaria.gob.es/Sede/todas-gestiones/impuestos-tasas/declaraciones-informativas/modelo-721-decla-sobre-monedas-extranjero/preguntas-frecuentes-sobre-modelo-721/respecto-que-monedas-virtuales-no-informacion.html), [deadline/later events](https://sede.agenciatributaria.gob.es/Sede/todas-gestiones/impuestos-tasas/declaraciones-informativas/modelo-721-decla-sobre-monedas-extranjero/preguntas-frecuentes-sobre-modelo-721/plazo-presentacion-modelo-721.html).
 
+16. **Salary and activity in the same year.** Checked as of **01.01.2027**. Employment income and activity income enter the same general taxable base and offset each other without limit, art. 48.a): the activity is taxed at the highest rates the sum reaches, and its losses reduce the base of the salary of the same year. The employee's own social security contributions and 2 000 € of other expenses are subtracted from the gross salary, art. 19.2. The 2 000 € is subtracted only once even with several employers and cannot give a negative result. The employer's withholdings are subtracted from the tax, art. 79. The salary does not enter Modelo 130 or the RETA income. Two reliefs for low salaries require other income of no more than 6 500 €, so the activity can make you lose them: the reduction of art. 20 (net income before the 2 000 € under 19 747,50 €) and the deduction of DA 61.ª (gross salary under 18 276 € in 2025, 20 048,45 € in 2026 and 23 171,89 € in 2027). gestor does not calculate them: it says so. Sources: [LIRPF art. 19](https://www.boe.es/buscar/act.php?id=BOE-A-2006-20764#a19), [art. 20](https://www.boe.es/buscar/act.php?id=BOE-A-2006-20764#a20), [art. 48](https://www.boe.es/buscar/act.php?id=BOE-A-2006-20764#a48), [art. 79](https://www.boe.es/buscar/act.php?id=BOE-A-2006-20764#a79), [DA 61.ª](https://www.boe.es/buscar/act.php?id=BOE-A-2006-20764#da-15), earlier wordings of DA 61.ª: [Ley 5/2025](https://www.boe.es/diario_boe/txt.php?id=BOE-A-2025-15424) and [RDL 5/2026](https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-3810).
+
 ## Figures
 
 All amounts are in euros. If it says «2025/2026», the value is the same for both years under the rule in force that was checked. This does not guarantee that there will be no future retroactive changes.
@@ -427,6 +429,18 @@ G=max([0505],0); S=max([0510],0)
 ```
 
 If there are no maternity/large family/other adjustments, the final [0670] equals [0610]. Do not count unpaid 130s as a paid credit. The 130 debt and the final return are reconciled with the real payment status. The minimum does not reduce `[0500]` or `[0505]`.
+
+With a salary in the same year (rule 16), for a profile without payment in kind, trade union fees or legal defence costs. Casillas from the [AEAT dictionary of the Renta 2025](https://sede.agenciatributaria.gob.es/static_files/Sede/Disenyo_registro/DR_100_199/diccionarioXSD_2025.properties):
+
+```text
+[0003]=gross salary; [0013]=the employee's contributions; [0017]=[0003]-[0013]
+[0019]=min(2000,[0017]); [0022]=[0017]-[0019]
+[0435]=max([0022]+[0235],0)
+[0596]=the employer's withholdings; [0609]=[0596]+[0599]+[0604]
+tax_from_the_activity = cuota([0435])-cuota([0022]), without a casilla of its own
+```
+
+Example with made-up figures, 2026, state scale for both halves: salary of 30 000 €, 1 950 € of contributions and 10 000 € of profit before gastos de difícil justificación. `[0022]=26 050`, `[0224]=9 500`, `[0435]=35 550`. The tax from the activity is **2 874,50 €**. Without counting the salary it would be 750,50 €.
 
 Savings need two separate balances: income from movable capital, and gains/losses from transfers. The negative balance of one can offset the positive balance of the other up to 25%. The remainders are normally carried forward to the next four years. They cannot be mixed with the autónomo's income or taxed with the general scale. Basis: LIRPF arts. 48–49. The export of the relevant additional Modelo 100 operations depends on the type of asset, not only on the two total bases.
 
