@@ -1263,6 +1263,30 @@ def year_amounts_text(d: dict) -> str:
     return "\n".join(f"{y.replace('-', ' ')} {fmt_num(v)}" for y, v in sorted(d.items()))
 
 
+def salary_years(text: str) -> dict:
+    """'2027 30000 1950 4600' per line (gross, own social security, IRPF withheld) → {'2027': {...}} in cents; the last amount is optional."""
+    out = {}
+    for line in text.splitlines():
+        parts = line.split()
+        if not parts:
+            continue
+        if len(parts) not in (3, 4) or not re.fullmatch(r"\d{4}", parts[0]):
+            raise ValueError(_("строка {line}: нужно {shape}").format(line=repr(line), shape=_("«год зарплата взносы удержания»")))
+        year, (gross, ss, withheld) = parts[0], [parse_money(p) for p in [*parts[1:], "0"][:3]]
+        if min(gross, ss, withheld) < 0:
+            raise ValueError(_("строка {line}: сумма не может быть отрицательной").format(line=repr(line)))
+        if year in out:
+            raise ValueError(_("строка {line}: этот год уже указан; сложите суммы всех работодателей").format(line=repr(line)))
+        if ss + withheld > gross:
+            raise ValueError(_("строка {line}: взносы и удержания больше зарплаты; проверьте порядок сумм").format(line=repr(line)))
+        out[year] = {"gross": gross, "ss": ss, "withheld": withheld}
+    return out
+
+
+def salary_text(d: dict) -> str:
+    return "\n".join(" ".join([y, *(fmt_num(v[k]) for k in ("gross", "ss", "withheld"))]) for y, v in sorted(d.items()))
+
+
 CENSO = {"303": "IVA trimestral (303)", "130": "IRPF pago fraccionado (130)", "111": "Retenciones e ingresos a cuenta (111)",
          "115": "Retenciones de arrendamientos (115)", "roi": "Registro de operadores intracomunitarios (ROI)"}
 
@@ -1319,6 +1343,7 @@ SETTINGS_FIELDS = {
     "new_activity_irpf_7": flag, "tarifa_plana": flag, "sl_small_incn": flag, "sl_emergente": flag,
     "reta_base": parse_money, "iva_carry": year_amounts, "sl_200_cuotas": year_amounts,
     "irnr_paid": lambda v: year_amounts(v, quarterly=True),
+    "salary": salary_years,
 }
 
 
@@ -1381,6 +1406,11 @@ def settings(req):
 <label>{_('По строке «дата регион» ({regions})').format(regions=', '.join(rules.REGIONS))}<textarea id=f-residence name=residence rows=3 placeholder="2024-03-01 madrid&#10;2027-01-15 andalucia">{h(res)}</textarea></label>
 {explain(_('Регион задаёт региональную часть IRPF. Регион года — тот, где вы прожили больше дней. Прописка сама по себе не доказательство.'),
          ['lirpf-72', 'lirpf-9', 'irpf-dgt-v1886-18'])}
+<div class=band>{_('Работа по найму')}</div>
+<label>{_('Зарплата по годам: «год зарплата взносы удержания»')}<textarea name=salary rows=2 placeholder="2027 30000,00 1950,00 4600,00">{h(salary_text(s['salary']))}</textarea></label>
+{explain(_('Если у вас есть и работа по найму, прибыль облагается по более высокой ставке: gestor учтёт зарплату в оценке Renta, но не в 130 и RETA. '
+           'Впишите суммы за год из certificado de retenciones: зарплату до вычетов, ваши взносы в Seguridad Social и удержанный IRPF. '
+           'Если работодателей несколько, сложите суммы; для текущего года поставьте прогноз. В режиме Beckham и для SL поле не используется.'), ['lirpf-48', 'lirpf-19'])}
 <div class=band>{_('Деятельность')}</div>
 {field(_('Alta в Hacienda (Modelo 036/037)'), 'activity_start', s['activity_start'], type='date', id='f-activity_start')}
 {select(_('Вид деятельности (IAE)'), 'activity_kind', {'profesional': _('Profesional (раздел 2: разработка, консалтинг)'), 'empresarial': _('Empresarial (раздел 1)')}, s['activity_kind'])}

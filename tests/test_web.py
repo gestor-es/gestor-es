@@ -6,7 +6,7 @@ from pathlib import Path
 
 from gestor import db
 from gestor.core import invoice_number, series_key
-from gestor.web import make_app, ru_dates
+from gestor.web import make_app, ru_dates, salary_text, salary_years
 
 
 def call(app, method, path, host="127.0.0.1:8765", body=b"", ctype="application/x-www-form-urlencoded"):
@@ -69,6 +69,30 @@ class HttpGuards(unittest.TestCase):
         with self.assertRaises(OSError):
             call(self.app, "POST", "/expenses/1", body=body, ctype="multipart/form-data; boundary=b")
         self.assertEqual(self.rows("SELECT supplier FROM expenses WHERE id = 1")[0][0], "S")
+
+    def test_salary_is_saved_and_shown_again(self):
+        body = "kind=autonomo&visa=none&salary=2027+30.000,00+1950+4600%0D%0A2026+28000+1820".encode()
+        self.assertEqual(call(self.app, "POST", "/settings", body=body)[0], "303 See Other")
+        con = db.connect(self.data / "main.db")
+        self.assertEqual(db.get_settings(con)["salary"], {"2027": {"gross": 3000000, "ss": 195000, "withheld": 460000},
+                                                          "2026": {"gross": 2800000, "ss": 182000, "withheld": 0}})
+        con.close()
+        self.assertIn(">2026 28000.00 1820.00 0.00\n2027 30000.00 1950.00 4600.00</textarea>", call(self.app, "GET", "/settings")[2].decode())
+        self.assertEqual(call(self.app, "POST", "/settings", body=b"kind=autonomo&visa=none&salary=2027+30000")[0], "400 Bad Request")
+
+
+class SalaryText(unittest.TestCase):
+    def test_round_trip(self):
+        text = "2026 28000.00 1820.00 0.00\n2027 30000.00 1950.00 4600.00"
+        self.assertEqual(salary_text(salary_years(text)), text)
+        self.assertEqual(salary_years(" \n"), {})
+
+    def test_malformed_lines_say_what_is_wrong(self):
+        for line, error in (("2027 30000", "нужно"), ("27 30000 1950", "нужно"), ("2027 30 000 1950 4600", "нужно"),
+                            ("2027 30000 mucho", "не число"), ("2027 30000 -1950", "отрицательной"),
+                            ("2027 1950 30000", "порядок сумм"), ("2027 30000 1950\n2027 9000 600", "уже указан")):
+            with self.subTest(line), self.assertRaisesRegex(ValueError, error):
+                salary_years(line)
 
 
 class DatesTest(unittest.TestCase):
