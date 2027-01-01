@@ -174,6 +174,41 @@ class Reta(unittest.TestCase):
         f = tax.reta_estimate(con, s, 2026, 2400000, 0)  # R = 22 320 / 154 × 30 ≈ 4 348 € → G11
         self.assertIn("Tramo G11: base mínima", {b[1] for b in f["boxes"]})
 
+    @staticmethod
+    def estimate(year, net="20932", **settings):
+        """20 932 € a year → R ≈ 1 600 € → G3, base 960,78 €."""
+        con, s = setup(**{"reta_start": "2020-01-01", **settings})
+        f = tax.reta_estimate(con, s, year, parse_money(net), 0)
+        return {b[0] or b[1]: b[2] for b in f["boxes"]}, f["notes"]
+
+    def test_2027_rate_comes_from_law_and_orden_is_pending(self):
+        box, notes = self.estimate(2027)
+        self.assertEqual((box["tramo"], box["Cuota mínima в месяц (31.6 %)"]), (96078, 30361))
+        pending = [n for n in notes if "Приказ о взносах на 2027 год" in n]
+        self.assertEqual(len(pending), 1)
+        self.assertIn("G11 и G12 взята за 2026 год", pending[0])
+        self.assertEqual(self.estimate(2027, net="90000")[0]["base máxima"], 510120)
+
+    def test_2027_societario_minimum_is_the_2026_one_and_says_so(self):
+        box, notes = self.estimate(2027, kind="sl")
+        self.assertEqual(box["tramo"], 142440)
+        self.assertTrue(any("societario на 2027 год" in n and "2026" in n for n in notes))
+        self.assertFalse(any("societario на" in n for n in self.estimate(2027)[1] + self.estimate(2026, kind="sl")[1]))
+
+    def test_2025_and_2026_keep_their_rate_and_notes(self):
+        for year, rate, cuota in ((2025, "31.4", 30168), (2026, "31.5", 30265)):
+            with self.subTest(year):
+                box, notes = self.estimate(year)
+                self.assertEqual(box[f"Cuota mínima в месяц ({rate} %)"], cuota)
+                self.assertFalse(any("Приказ о взносах" in n or "reta-rdl46-2026" in n for n in notes))
+
+    def test_tarifa_plana_note_names_the_legal_basis_of_the_year(self):
+        by_year = {y: next(n for n in self.estimate(y, tarifa_plana=True, reta_start=f"{y}-02-01")[1] if n.startswith("Tarifa plana"))
+                   for y in (2025, 2026, 2027)}
+        self.assertEqual(by_year[2025], by_year[2026])
+        self.assertIn("на 2026 год сумму сверьте с TGSS", by_year[2026])
+        self.assertIn("На 2027 год 80 € прямо устанавливает закон. [[reta-rdl46-2026", by_year[2027])
+
 
 class Sociedad(unittest.TestCase):
     def test_is_micro_rates_and_202(self):
@@ -274,9 +309,10 @@ class WarningsYears(unittest.TestCase):
 
     def test_reta_year_without_tables_says_which_year_was_used(self):
         con, s = setup(reta_base=95098, reta_start="2020-01-01")
-        note = "Таблиц RETA за 2027 в gestor нет (не опубликованы или не внесены) — расчёт по таблицам 2026 года: tramos, базы, ставка."
-        self.assertIn(note, tax.reta_estimate(con, s, 2027, 4800000 - 360000, 360000)["notes"])
-        self.assertFalse(any("Таблиц RETA" in n for n in tax.reta_estimate(con, s, 2026, 4800000 - 360000, 360000)["notes"]))
+        note = "Таблиц RETA за 2028 в gestor нет (не опубликованы или не внесены) — расчёт по таблицам 2027 года: tramos, базы, ставка."
+        self.assertIn(note, tax.reta_estimate(con, s, 2028, 4800000 - 360000, 360000)["notes"])
+        for year in (2026, 2027):
+            self.assertFalse(any("Таблиц RETA" in n for n in tax.reta_estimate(con, s, year, 4800000 - 360000, 360000)["notes"]))
 
 
 class Holidays(unittest.TestCase):

@@ -57,8 +57,8 @@ RETA_TRAMOS = [
     ("G10", 4050, "1601.31", "4050"), ("G11", 6000, "1732.03", None), ("G12", None, "1928.10", None),
 ]
 RETA_MAX_BASE = {2025: "4909.50", 2026: "5101.20"}
-RETA_RATE = {2025: D("31.4"), 2026: D("31.5")}
-RETA_MEI = {2025: D("0.8"), 2026: D("0.9")}
+RETA_RATE = {2025: D("31.4"), 2026: D("31.5"), 2027: D("31.6")}  # 2027: MEI by law + the other 2026 rates, annual Orden pending
+RETA_MEI = {2025: D("0.8"), 2026: D("0.9"), 2027: D("1")}
 RETA_SOCIETARIO_MIN = {2025: "1000", 2026: "1424.40"}
 TARIFA_PLANA = 80_00
 
@@ -674,11 +674,21 @@ def reta_estimate(con, s, year, net_annual: int, paid_reta: int) -> dict:
     if not exact:
         notes.append(_("Таблиц RETA за {year} в gestor нет (не опубликованы или не внесены) — расчёт по таблицам {used} года: "
                        "tramos, базы, ставка.").format(year=year, used=max((y for y in RETA_RATE if y <= year), default=min(RETA_RATE))))
+    elif year not in RETA_MAX_BASE:
+        used = max(RETA_MAX_BASE)
+        notes.append(_("Ставка {rate} % за {year} год посчитана по закону: MEI {mei} %, остальные ставки — как в {used} году. "
+                       "Приказ о взносах на {year} год в gestor ещё не внесён, поэтому максимальная база tramos G11 и G12 взята за {used} год. "
+                       "[[reta-rdl46-2026,lgss-dt43-mei]]").format(rate=rate, year=year, mei=RETA_MEI[year], used=used))
+        if societario:
+            notes.append(_("Минимальная база societario на {year} год зависит от SMI и ещё не подтверждена — взята база {used} года: {amount}. "
+                           "[[orden-pjc-297-2026]]").format(year=year, used=used, amount=fmt(floor)))
     delta = 0
     if total_d > reg_d:
-        notes.append(_("Tarifa plana: {days} дн. фиксированная cuota 80 € + MEI, за них регуляризации нет. "
-                       "80 € закон прямо называет для 2023–2025 годов; на 2026 год сумму сверьте с TGSS. [[leta-38ter]]")
-                     .format(days=total_d - reg_d))
+        text = _("Tarifa plana: {days} дн. фиксированная cuota 80 € + MEI, за них регуляризации нет. "
+                 "На {year} год 80 € прямо устанавливает закон. [[reta-rdl46-2026,leta-38ter]]") if year == 2027 else \
+            _("Tarifa plana: {days} дн. фиксированная cuota 80 € + MEI, за них регуляризации нет. "
+              "80 € закон прямо называет для 2023–2025 годов; на 2026 год сумму сверьте с TGSS. [[leta-38ter]]")
+        notes.append(text.format(days=total_d - reg_d, year=year))
     if reg_d and chosen:
         if chosen < lo:
             delta = cents(D(pct(lo - chosen, rate)) * reg_months(s, year))
@@ -831,7 +841,7 @@ FORM_SOURCES = {
             "aeat-manual-renta-gastos"],
     "151": ["lirpf-93", "rirpf-114", "trlirnr-24", "trlirnr-25", "aeat-novedades-rd1008-2023", "orden-hfp-1338-2023",
             "aeat-manual-beckham"],
-    "RETA": ["lgss-308", "orden-pjc-178-2025", "orden-pjc-297-2026", "rd2064-1995-46", "rd2064-1995-45", "tgss-importass-base"],
+    "RETA": ["lgss-308", "orden-pjc-178-2025", "orden-pjc-297-2026", "reta-rdl46-2026", "rd2064-1995-46", "rd2064-1995-45", "tgss-importass-base"],
     "202": ["lis-40", "sl-aeat-202-cuota-cero"],
     "200": ["lis-29", "lis-dt44", "lis-124", "lis-15", "lis-12"],
     "111": ["rirpf-80", "lirpf-99"],
@@ -853,7 +863,7 @@ BOX_SOURCES = {
     ("100", "0546"): ["cv-escala", "ast-escala", "mad-escala", "cat-escala", "and-escala"],
     ("100", "0599"): ["lirpf-101"],
     ("151", "B.03/B.04"): ["trlirnr-24", "dgt-v1112-25"], ("151", "G.19"): ["lirpf-93", "trlirnr-25"], ("151", "G.33"): ["rirpf-114"],
-    ("RETA", "tramo"): ["orden-pjc-178-2025", "orden-pjc-297-2026", "lgss-308"],
+    ("RETA", "tramo"): ["orden-pjc-178-2025", "orden-pjc-297-2026", "reta-rdl46-2026", "lgss-308"],
     ("202", "03"): ["lis-40"], ("200", "00562"): ["lis-29", "lis-dt44"],
 }
 

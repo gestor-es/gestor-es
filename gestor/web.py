@@ -1337,7 +1337,10 @@ def settings(req):
     res = "\n".join(f"{r['from']} {r['region']}" for r in s["residence"])
     chk = lambda name, label: (f'<label class=check><input type=checkbox id=f-{name} name={name} value=1'
                                f'{" checked" if s.get(name) else ""}> {label}</label>')
-    rate = tax._known(tax.RETA_RATE, date.today().year)
+    year = date.today().year
+    rate = tax._known(tax.RETA_RATE, year)[0]
+    rate_origin = _("сумма ставок приказа о взносах") if year in tax.RETA_MAX_BASE else \
+        _("MEI по закону, остальные ставки — из последнего приказа о взносах")
     sl = s["kind"] == "sl"
     sl_band = f"""<div class=band>{_('Только для SL')}</div>
 {chk('sl_small_incn', _('Оборот SL за прошлый год меньше 1 млн €'))}
@@ -1399,12 +1402,12 @@ def settings(req):
 <div class=band>{_('RETA — соцстрах autónomo')}</div>
 {field(_('Alta в RETA'), 'reta_start', s['reta_start'], type='date', id='f-reta_start')}
 {field(_('Текущая база RETA, €/мес (пусто — минимальная)'), 'reta_base', fmt_num(s['reta_base']) if s.get('reta_base') else '', id='f-reta_base')}
-{explain(_('Базу вы выбираете в Import@ss. Взнос = база × {rate} % (сумма ставок приказа о взносах). После года TGSS сверит базу с вашим реальным доходом '
-           'и доначислит или вернёт разницу.').format(rate=rate[0]), sources.for_year(['orden-pjc-178-2025', 'orden-pjc-297-2026'], date.today().year)
+{explain(_('Базу вы выбираете в Import@ss. Взнос = база × {rate} % ({origin}). После года TGSS сверит базу с вашим реальным доходом '
+           'и доначислит или вернёт разницу.').format(rate=rate, origin=rate_origin), sources.for_year(['orden-pjc-178-2025', 'orden-pjc-297-2026', 'reta-rdl46-2026'], year)
          + ['rd2064-1995-46', 'rd2064-1995-45', 'tgss-importass-base'])}
 {chk('tarifa_plana', _('Льготный взнос RETA (tarifa plana, cuota reducida)'))}
-{explain(_('80 €/мес закон прямо устанавливает для 2023–2025 годов. Сумму на 2026 год закон не называет: gestor считает 80 €, сверьте с TGSS.'),
-         ['leta-38ter', 'reta-rdl13-2022-dt5'])}
+{explain(_('80 €/мес закон прямо устанавливает для 2023–2025 годов и для 2027 года. Сумму на 2026 год закон не называет: gestor считает 80 €, сверьте с TGSS.'),
+         ['leta-38ter', 'reta-rdl13-2022-dt5', 'reta-rdl46-2026'])}
 <div class=band>Certificado censal AEAT</div>
 {field(_('Дата certificado (Sede → Mis datos censales → Mis obligaciones)'), 'censo_date', s['censo_date'], type='date')}
 {''.join(f'<label class=check><input type=checkbox name=censo_{k} value=1{" checked" if k in s["censo"] else ""}> {h(v)}</label>' for k, v in CENSO.items())}
