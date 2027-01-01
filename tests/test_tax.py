@@ -325,6 +325,25 @@ class RegionScales(unittest.TestCase):
                 self.assertEqual(cuota, self.cuota_0546(region)[0])
                 self.assertFalse([n for n in notes if "не опубликована" in n or "без своей таблицы" in n])
 
+    def test_galicia_on_40000_base(self):
+        # 2025: 4 215,96 + 4 800 × 18,4 % = 5 099,16; mínimo 5 789 × 9 % = 521,01 → 4 578,15
+        # 2026, 2027: 4 127,96 + 4 800 × 18,15 % = 4 999,16; 5 789 × 8,75 % = 506,54 → 4 492,62
+        for year, expected in ((2025, 457815), (2026, 449262), (2027, 449262)):
+            with self.subTest(year):
+                cuota, notes = self.cuota_0546("galicia", year)
+                self.assertEqual(cuota, expected)
+                self.assertFalse([n for n in notes if "не опубликована" in n or "без своей таблицы" in n])
+
+    def test_galicia_published_cuotas(self):
+        """The cuota accumulated from the lower brackets matches the published one at every limit."""
+        for year in (2025, 2026):
+            brackets = tax.REGION_SCALES["galicia"][year]
+            for lo, _rate, published in brackets[1:]:
+                with self.subTest(year=year, limit=lo):
+                    limit = parse_money(str(lo))
+                    self.assertEqual(tax.scale(limit, brackets), parse_money(published))
+                    self.assertAlmostEqual(tax.scale(limit, [b[:2] for b in brackets]), parse_money(published), delta=1)
+
 
 class Form390Rates(unittest.TestCase):
     def test_mixed_rate_year_one_box_per_casilla(self):

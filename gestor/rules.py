@@ -61,7 +61,8 @@ VISA_SOURCES = {
 }
 
 REGIONS = {"valencia": "Comunitat Valenciana", "asturias": "Principado de Asturias", "madrid": "Comunidad de Madrid",
-           "cataluna": "Cataluña", "andalucia": "Andalucía", "other": N_("Другой регион (государственная шкала ×2)")}
+           "cataluna": "Cataluña", "andalucia": "Andalucía", "galicia": "Galicia",
+           "other": N_("Другой регион (государственная шкала ×2)")}
 
 # Expense categories. `irpf`: default % deductible for income tax; `vat`: default % of input VAT deductible.
 EXPENSE_CATEGORIES = {

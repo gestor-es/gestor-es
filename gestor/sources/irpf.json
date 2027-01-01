@@ -382,6 +382,24 @@
     "checked": "2026-10-13",
     "valid_from": "2022-01-01"
   },
+  "gal-escala": {
+    "kind": "law",
+    "ref": "arts. 4 y 4 bis DLeg 1/2011, de 28 de julio, de tributos cedidos de la Comunidad Autónoma de Galicia; escala según el art. 1 de la Ley 8/2026, de 28 de diciembre (efectos desde 01.01.2026)",
+    "title_ru": "Региональная шкала и личный минимум Galicia (с 2026 года)",
+    "title_en": "Regional scale and personal minimum of Galicia (from 2026)",
+    "title_es": "Escala autonómica y mínimo del contribuyente de Galicia (desde 2026)",
+    "url": "https://www.xunta.gal/dog/Publicados/2026/20261231/AnuncioC3B0-231226-0002_es.html",
+    "quote_es": "Artículo 4. Escala autonómica o complementaria del impuesto sobre la renta de las personas físicas. La escala autonómica aplicable a la base liquidable general del impuesto sobre la renta de las personas físicas será la siguiente: Base liquidable – Hasta euros | Cuota íntegra – Euros | Resto base liquidable – Hasta euros | Tipo aplicable – Porcentaje: 0,00 | 0,00 | 12.985,35 | 8,75 % — 12.985,35 | 1.136,22 | 8.083,25 | 11,40 % — 21.068,60 | 2.057,71 | 14.131,40 | 14,65 % — 35.200,00 | 4.127,96 | 24.800,00 | 18,15 % — 60.000,00 | 8.629,16 | En adelante | 22,50 %. Artículo 4 bis. Mínimo personal y familiar. […] 1. El mínimo del contribuyente regulado por el artículo 57 de la Ley 35/2006, de 28 de noviembre, será: a) Con carácter general, 5.789 euros anuales.",
+    "quote_ru": "Статья 4. Региональная, или дополнительная, шкала IRPF. Региональная шкала, применяемая к общей налогооблагаемой базе IRPF, следующая: до 12 985,35 € — 8,75 %; от 12 985,35 (квота 1 136,22) следующие 8 083,25 — 11,40 %; от 21 068,60 (2 057,71) следующие 14 131,40 — 14,65 %; от 35 200 (4 127,96) следующие 24 800 — 18,15 %; от 60 000 (8 629,16) и далее — 22,50 %. Статья 4 bis. Личный и семейный минимум. […] 1. Минимум налогоплательщика, предусмотренный статьёй 57 Закона 35/2006 от 28 ноября, составляет: a) в общем случае 5 789 евро в год.",
+    "quote_en": "Article 4. Regional or supplementary scale of Personal Income Tax. The regional scale applicable to the general taxable base of Personal Income Tax shall be as follows: Taxable base – Up to euros | Gross tax – Euros | Remaining taxable base – Up to euros | Applicable rate – Percentage: 0,00 | 0,00 | 12 985,35 | 8,75 % — 12 985,35 | 1 136,22 | 8 083,25 | 11,40 % — 21 068,60 | 2 057,71 | 14 131,40 | 14,65 % — 35 200,00 | 4 127,96 | 24 800,00 | 18,15 % — 60 000,00 | 8 629,16 | Onwards | 22,50 %. Article 4 bis. Personal and family minimum. […] 1. The taxpayer minimum regulated by article 57 of Ley 35/2006, of 28 November, shall be: a) In general, 5 789 euros per year.",
+    "summary_ru": "Региональная половина налога для резидента Галисии. Шкала 8,75 %…22,5 % принята 28.12.2026, но действует уже для 2026 года (disposición final 3.ª Ley 8/2026). Для 2025 года действовала прежняя шкала (9 %…22,5 %, Ley 7/2022) — gestor хранит шкалу по году. Личный минимум Галисии — 5 789 €, выше государственного 5 550 €; он в art. 4 bis (консолидированный текст BOE-A-2011-18161), который этот закон не менял.",
+    "summary_en": "The regional half of the tax for a Galicia resident. The 8,75 %…22,5 % scale was approved on 28.12.2026 but already applies to 2026 (disposición final 3.ª of Ley 8/2026). For 2025 the previous scale applied (9 %…22,5 %, Ley 7/2022). gestor stores the scale by year. The Galicia personal minimum is 5 789 €, higher than the state 5 550 €; it is in art. 4 bis (consolidated text BOE-A-2011-18161), which this law did not change.",
+    "summary_es": "La mitad autonómica del impuesto para un residente en Galicia. La escala del 8,75 %…22,5 % se aprobó el 28.12.2026, pero ya se aplica a 2026 (disposición final 3.ª de la Ley 8/2026). En 2025 se aplicaba la escala anterior (9 %…22,5 %, Ley 7/2022); gestor guarda la escala por año. El mínimo del contribuyente de Galicia es de 5 789 €, superior al estatal de 5 550 €; está en el art. 4 bis (texto consolidado BOE-A-2011-18161), que esta ley no modificó.",
+    "status": "verified",
+    "practice": [],
+    "checked": "2027-01-01",
+    "valid_from": "2026-01-01"
+  },
   "lgt-da18": {
     "kind": "law",
     "ref": "disposición adicional 18.ª LGT (Ley 58/2003)",

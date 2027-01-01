@@ -39,11 +39,18 @@ REGION_SCALES = {
     "andalucia": {  # art. 23 Ley 5/2021 (Decreto-ley 7/2022), from 2022
         2025: [(0, "9.5"), (13000, "12"), (21100, "15"), (35200, "18.5"), (60000, "22.5")],
     },
+    "galicia": {  # art. 4 DLeg 1/2011: Ley 7/2022 from 2022, Ley 8/2026 from 2026
+        2025: [(0, "9", 0), ("12985.35", "11.65", "1168.68"), ("21068.60", "14.9", "2110.38"),
+               (35200, "18.4", "4215.96"), (60000, "22.5", "8779.16")],
+        2026: [(0, "8.75", 0), ("12985.35", "11.4", "1136.22"), ("21068.60", "14.65", "2057.71"),
+               (35200, "18.15", "4127.96"), (60000, "22.5", "8629.16")],
+    },
 }
 for _r in ("asturias", "madrid", "cataluna", "andalucia"):  # unchanged in 2026
     REGION_SCALES[_r][2026] = REGION_SCALES[_r][2025]
+REGION_SCALES["galicia"][2027] = REGION_SCALES["galicia"][2026]
 MINIMO_PERSONAL = {"state": 5550, "valencia": 6105, "asturias": 6105, "madrid": D("5956.65"), "cataluna": 5550,
-                   "andalucia": 5790}  # 2025/2026, under 65
+                   "andalucia": 5790, "galicia": 5789}  # 2025/2026, under 65
 
 BECKHAM_GENERAL = [(0, "24"), (600000, "47")]
 GDJ_RATE, GDJ_CAP = D("0.05"), 2000_00  # gastos de difícil justificación, 2025/2026
@@ -828,7 +835,7 @@ FORM_SOURCES = {
     "347": ["rgat-33"],
     "390": ["riva-71", "aeat-390-instr", "aeat-390-dr-2025", "liva-108"],
     "100": ["lirpf-63", "lirpf-57", "lirpf-72", "cv-escala", "ast-escala", "mad-escala", "cat-escala", "and-escala",
-            "aeat-manual-renta-gastos"],
+            "gal-escala", "aeat-manual-renta-gastos"],
     "151": ["lirpf-93", "rirpf-114", "trlirnr-24", "trlirnr-25", "aeat-novedades-rd1008-2023", "orden-hfp-1338-2023",
             "aeat-manual-beckham"],
     "RETA": ["lgss-308", "orden-pjc-178-2025", "orden-pjc-297-2026", "rd2064-1995-46", "rd2064-1995-45", "tgss-importass-base"],
@@ -850,7 +857,7 @@ BOX_SOURCES = {
     ("130", "19"): ["rirpf-110"],
     ("100", "0186"): ["lirpf-30-reta"], ("100", "0208"): ["amort-simplificada"], ("100", "0222"): ["rirpf-30"],
     ("100", "0234"): ["lirpf-32"], ("100", "0545"): ["lirpf-63", "lirpf-57"],
-    ("100", "0546"): ["cv-escala", "ast-escala", "mad-escala", "cat-escala", "and-escala"],
+    ("100", "0546"): ["cv-escala", "ast-escala", "mad-escala", "cat-escala", "and-escala", "gal-escala"],
     ("100", "0599"): ["lirpf-101"],
     ("151", "B.03/B.04"): ["trlirnr-24", "dgt-v1112-25"], ("151", "G.19"): ["lirpf-93", "trlirnr-25"], ("151", "G.33"): ["rirpf-114"],
     ("RETA", "tramo"): ["orden-pjc-178-2025", "orden-pjc-297-2026", "lgss-308"],
@@ -924,7 +931,7 @@ def forms(con, s, year) -> list:
 
 
 REGION_SOURCES = {"valencia": "cv-escala", "asturias": "ast-escala", "madrid": "mad-escala", "cataluna": "cat-escala",
-                  "andalucia": "and-escala"}
+                  "andalucia": "and-escala", "galicia": "gal-escala"}
 
 
 def applicable(ids, s, year) -> list:
