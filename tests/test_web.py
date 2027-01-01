@@ -2,9 +2,11 @@
 import io
 import tempfile
 import unittest
+from datetime import date
 from pathlib import Path
+from unittest import mock
 
-from gestor import db
+from gestor import db, web
 from gestor.core import invoice_number, series_key
 from gestor.web import make_app, ru_dates
 
@@ -78,6 +80,43 @@ class DatesTest(unittest.TestCase):
         self.assertEqual(ru_dates(html),
                          '<p>до 20.10.2026</p><input type=date value="2026-10-20"><a href="/x?d=2026-10-20">20.10.2026</a>'
                          '<textarea name=notes>оплата 2026-10-01</textarea><p>ref 12026-10-201</p>')
+
+
+class RetaInSettings(unittest.TestCase):
+    """The questionnaire explains the RETA rate in force today."""
+
+    def page(self, on):
+        class Fixed(date):
+            @classmethod
+            def today(cls):
+                return on
+        with tempfile.TemporaryDirectory() as tmp:
+            con = db.connect(Path(tmp) / "main.db")
+            db.save_settings(con, {"lang": "es"})
+            con.close()
+            with mock.patch.object(web, "date", Fixed):
+                html = call(make_app(Path(tmp)), "GET", "/settings")[2].decode()
+        blocks = html.split("<div class=explain>")
+        return next(b for b in blocks if "Usted elige la base" in b), next(b for b in blocks if "80 €/mes" in b)
+
+    def test_rate_and_its_sources_by_date(self):
+        orden_2026, law = "orden-pjc-297-2026", ("reta-rdl46-2026", "lgss-dt43-mei")
+        for on, rate, origin, cited, absent in (
+                (date(2026, 12, 31), "31.5 %", "la suma de los tipos de la orden de cotización", (orden_2026,), law),
+                (date(2027, 1, 1), "31.6 %", "el MEI según la ley y los demás tipos de la última orden de cotización", (*law, orden_2026), ()),
+                (date(2028, 1, 1), "31.6 %", "el tipo de 2027: gestor aún no tiene el de 2028", (*law, orden_2026), ())):
+            with self.subTest(on):
+                text = self.page(on)[0]
+                self.assertIn(f"Cuota = base × {rate} ({origin})", text)
+                for sid in cited:
+                    self.assertIn(f"/sources#{sid}", text)
+                for sid in ("orden-pjc-178-2025", *absent):
+                    self.assertNotIn(f"/sources#{sid}", text)
+
+    def test_tarifa_plana_cites_the_law_that_sets_80(self):
+        text = self.page(date(2027, 1, 1))[1]
+        self.assertIn("para 2023–2025 y desde 2027", text)
+        self.assertIn("/sources#reta-rdl46-2026-cuota", text)
 
 
 class NumberTest(unittest.TestCase):

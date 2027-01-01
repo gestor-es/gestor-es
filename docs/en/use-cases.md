@@ -76,6 +76,6 @@ Sources of the rules: `kb/*.md`.
 ## What it does not do (on purpose)
 
 - It does not file returns with the AEAT: filing happens on the Sede electrónica (Cl@ve / electronic certificate). gestor gives the casillas and the file for «Importar». The user presses «Firmar y enviar».
-- It does not generate Verifactu records (mandatory for autónomos from 01.07.2027; a postponement to 10.2028 has been announced).
+- It does not generate Verifactu records (mandatory for autónomos and SL from 06.10.2028).
 - It does not calculate dividends, savings, children, mortgage, regional deductions, reserva de capitalización, OSS (369), 720/721: only reminders.
 - 349: the monthly breakdown and the correction records for earlier periods are done by hand (the service warns).

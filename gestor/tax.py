@@ -57,9 +57,10 @@ RETA_TRAMOS = [
     ("G10", 4050, "1601.31", "4050"), ("G11", 6000, "1732.03", None), ("G12", None, "1928.10", None),
 ]
 RETA_MAX_BASE = {2025: "4909.50", 2026: "5101.20"}
-RETA_RATE = {2025: D("31.4"), 2026: D("31.5")}
-RETA_MEI = {2025: D("0.8"), 2026: D("0.9")}
+RETA_RATE = {2025: D("31.4"), 2026: D("31.5"), 2027: D("31.6")}  # 2027: MEI by law + the other 2026 rates, annual Orden pending
+RETA_MEI = {2025: D("0.8"), 2026: D("0.9"), 2027: D("1")}
 RETA_SOCIETARIO_MIN = {2025: "1000", 2026: "1424.40"}
+RETA_ORDEN = {2025: "orden-pjc-178-2025", 2026: "orden-pjc-297-2026"}
 TARIFA_PLANA = 80_00
 
 # SL Impuesto sobre Sociedades (kb/sociedad-limitada.md)
@@ -653,6 +654,12 @@ def reg_months(s, year) -> D:
     return full + D(dim - start.day + 1) / dim
 
 
+def reta_rate_sources(year) -> list:
+    """Cards behind the total rate: the Orden of the year; until it is published, the law that sets the MEI and the last Orden."""
+    orden, published = _known(RETA_ORDEN, year)
+    return [orden] if published else ["reta-rdl46-2026", "lgss-dt43-mei", orden]
+
+
 def reta_estimate(con, s, year, net_annual: int, paid_reta: int) -> dict:
     """Art. 308 LGSS: N = (IRPF net + own cuotas) × 0.93 (0.97 societario); R = N / regularizable days × 30 (kb/reta.md)."""
     a = net_annual + paid_reta
@@ -661,9 +668,10 @@ def reta_estimate(con, s, year, net_annual: int, paid_reta: int) -> dict:
     total_d, reg_d = reta_days(s, year)
     r = D(n) * 30 / (reg_d or total_d or 365)  # unrounded until the tramo is chosen
     name, lo, hi = reta_tramo(year, r)
-    if societario:
-        floor = cents(D(_known(RETA_SOCIETARIO_MIN, year)[0]) * 100)
-        lo, hi = max(lo, floor), max(hi, floor)
+    floor = cents(D(_known(RETA_SOCIETARIO_MIN, year)[0]) * 100) if societario else 0
+    lo, hi = max(lo, floor), max(hi, floor)
+    used = max(RETA_MAX_BASE)
+    pending = year > used  # the Orden of the year will raise the top base and the societario minimum
     rate, exact = _known(RETA_RATE, year)
     cuota = pct(lo, rate)
     chosen = s.get("reta_base") or 0
@@ -671,22 +679,41 @@ def reta_estimate(con, s, year, net_annual: int, paid_reta: int) -> dict:
                "(дней в RETA: {days}, из них регуляризуемых: {reg_days}) → tramo {tramo}.")
              .format(amount=fmt(a), pct='3' if societario else '7', monthly=fmt(cents(r)), days=total_d, reg_days=reg_d, tramo=name),
              _("Базу меняют в Import@ss до 6 раз в год (с 1 марта, мая, июля, сентября, ноября, января).")]
-    if not exact:
+    rate_year = max((y for y in RETA_RATE if y <= year), default=min(RETA_RATE))
+    if not exact and rate_year > used:
+        notes.append(_("Таблиц RETA за {year} в gestor нет (не опубликованы или не внесены): ставка взята за {rate_year} год, "
+                       "максимальная база tramos G11 и G12 — за {used} год.").format(year=year, rate_year=rate_year, used=used))
+    elif not exact:
         notes.append(_("Таблиц RETA за {year} в gestor нет (не опубликованы или не внесены) — расчёт по таблицам {used} года: "
-                       "tramos, базы, ставка.").format(year=year, used=max((y for y in RETA_RATE if y <= year), default=min(RETA_RATE))))
+                       "tramos, базы, ставка.").format(year=year, used=rate_year))
+    elif pending:
+        notes.append(_("Ставка {rate} % за {year} год посчитана по закону: MEI {mei} %, остальные ставки — как в {used} году. "
+                       "Приказ о взносах на {year} год в gestor ещё не внесён, поэтому максимальная база tramos G11 и G12 взята за {used} год. "
+                       "[[reta-rdl46-2026,lgss-dt43-mei,orden-pjc-297-2026]]").format(rate=rate, year=year, mei=RETA_MEI[year], used=used))
+    if pending and societario:
+        notes.append(_("Минимальная база societario на {year} год зависит от SMI и ещё не подтверждена — взята база {used} года: {amount}. "
+                       "[[orden-pjc-297-2026]]").format(year=year, used=used, amount=fmt(floor)))
     delta = 0
     if total_d > reg_d:
-        notes.append(_("Tarifa plana: {days} дн. фиксированная cuota 80 € + MEI, за них регуляризации нет. "
-                       "80 € закон прямо называет для 2023–2025 годов; на 2026 год сумму сверьте с TGSS. [[leta-38ter]]")
-                     .format(days=total_d - reg_d))
+        text = _("Tarifa plana: {days} дн. фиксированная cuota 80 € + MEI, за них регуляризации нет. "
+                 "С 2027 года 80 € прямо устанавливает закон. [[reta-rdl46-2026-cuota,leta-38ter]]") if year >= 2027 else \
+            _("Tarifa plana: {days} дн. фиксированная cuota 80 € + MEI, за них регуляризации нет. "
+              "80 € закон прямо называет для 2023–2025 годов; на 2026 год сумму сверьте с TGSS. [[leta-38ter]]")
+        notes.append(text.format(days=total_d - reg_d))
     if reg_d and chosen:
         if chosen < lo:
             delta = cents(D(pct(lo - chosen, rate)) * reg_months(s, year))
             notes.append(_("Ваша база {base} ниже минимума tramo {minimum} → ожидаемая доплата при регуляризации ≈ {amount}. [[rd2064-1995-46]]")
                          .format(base=fmt(chosen), minimum=fmt(lo), amount=fmt(delta)))
+        elif chosen > hi and pending and hi in (floor, cents(D(RETA_MAX_BASE[used]) * 100)):
+            notes.append(_("Ваша база выше последнего известного максимума tramo: {maximum}, {used} год. Вернут ли разницу, можно сказать "
+                           "только после приказа о взносах на {year} год. [[rd2064-1995-46]]").format(maximum=fmt(hi), used=used, year=year))
         elif chosen > hi:
             delta = -cents(D(pct(chosen - hi, rate)) * reg_months(s, year))
             notes.append(_("Ваша база выше максимума tramo → ожидаемый возврат ≈ {amount}. [[rd2064-1995-46]]").format(amount=fmt(-delta)))
+        elif pending and societario:
+            notes.append(_("Ваша база внутри tramo. Регуляризации не будет, если минимальная база societario на {year} год не окажется выше {base}. "
+                           "[[rd2064-1995-46]]").format(year=year, base=fmt(chosen)))
         else:
             notes.append(_("Ваша база внутри tramo — регуляризации не будет. [[rd2064-1995-46]]"))
     elif reg_d:
@@ -831,7 +858,7 @@ FORM_SOURCES = {
             "aeat-manual-renta-gastos"],
     "151": ["lirpf-93", "rirpf-114", "trlirnr-24", "trlirnr-25", "aeat-novedades-rd1008-2023", "orden-hfp-1338-2023",
             "aeat-manual-beckham"],
-    "RETA": ["lgss-308", "orden-pjc-178-2025", "orden-pjc-297-2026", "rd2064-1995-46", "rd2064-1995-45", "tgss-importass-base"],
+    "RETA": ["lgss-308", "orden-pjc-178-2025", "orden-pjc-297-2026", "reta-rdl46-2026", "rd2064-1995-46", "rd2064-1995-45", "tgss-importass-base"],
     "202": ["lis-40", "sl-aeat-202-cuota-cero"],
     "200": ["lis-29", "lis-dt44", "lis-124", "lis-15", "lis-12"],
     "111": ["rirpf-80", "lirpf-99"],
@@ -853,7 +880,7 @@ BOX_SOURCES = {
     ("100", "0546"): ["cv-escala", "ast-escala", "mad-escala", "cat-escala", "and-escala"],
     ("100", "0599"): ["lirpf-101"],
     ("151", "B.03/B.04"): ["trlirnr-24", "dgt-v1112-25"], ("151", "G.19"): ["lirpf-93", "trlirnr-25"], ("151", "G.33"): ["rirpf-114"],
-    ("RETA", "tramo"): ["orden-pjc-178-2025", "orden-pjc-297-2026", "lgss-308"],
+    ("RETA", "tramo"): ["orden-pjc-178-2025", "orden-pjc-297-2026", "reta-rdl46-2026", "lgss-308"],
     ("202", "03"): ["lis-40"], ("200", "00562"): ["lis-29", "lis-dt44"],
 }
 
@@ -1249,14 +1276,11 @@ def warnings(con, s, year) -> list:
         if left <= 120:
             w.append(_("ВНЖ истекает {date} (через {days} дн.). Готовьте продление: справки AEAT/TGSS "
                        "«al corriente», vida laboral, декларации. [[rd1155-2024-86]]").format(date=s['permit_until'], days=left))
-    # DF 4.ª RRSIF (RDL 15/2025): IS taxpayers (art. 3.1.a) before 01.01.2027, the rest before 01.07.2027
-    start, who = (date(2027, 1, 1), _("SL (плательщиков Impuesto sobre Sociedades)")) if s["kind"] == "sl" \
-        else (date(2027, 7, 1), "autónomos")
-    msg = _("Verifactu для {who} — с {date}. Hacienda объявила перенос на 10.2028, но это ещё не норма. "
-            "Этот сервис пока не формирует записи Verifactu. [[verifactu-rd1007-2023,verifactu-rdl15-2025,verifactu-nota-2026]]") \
-        if today < start else \
-        _("Verifactu для {who} обязателен с {date}. Объявленный Hacienda перенос на 10.2028 — проверьте, вышел ли он в BOE; "
-          "если нет, срок уже наступил. Этот сервис не формирует записи Verifactu. "
-          "[[verifactu-rd1007-2023,verifactu-rdl15-2025,verifactu-nota-2026]]")
-    w.append(msg.format(who=who, date=f"{start:%d.%m.%Y}"))
+    # DF 4.ª RD 1007/2023 (RDL 43/2026) → DF 4.ª.1.b) RD 238/2026: 24 months after Orden HAC/1028/2026 came into force on 06.10.2026
+    start = date(2028, 10, 6)
+    msg = _("Verifactu обязателен с {date} — и для autónomos, и для SL. Этот сервис пока не формирует записи Verifactu. "
+            "[[verifactu-rd1007-2023,verifactu-rdl43-2026,aeat-verifactu-plazo-2028]]") if today < start else \
+        _("Verifactu уже обязателен: срок наступил {date} — и для autónomos, и для SL. Этот сервис не формирует записи Verifactu. "
+          "[[verifactu-rd1007-2023,verifactu-rdl43-2026,aeat-verifactu-plazo-2028]]")
+    w.append(msg.format(date=f"{start:%d.%m.%Y}"))
     return w
