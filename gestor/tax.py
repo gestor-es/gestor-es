@@ -39,11 +39,18 @@ REGION_SCALES = {
     "andalucia": {  # art. 23 Ley 5/2021 (Decreto-ley 7/2022), from 2022
         2025: [(0, "9.5"), (13000, "12"), (21100, "15"), (35200, "18.5"), (60000, "22.5")],
     },
+    "galicia": {  # art. 4 DLeg 1/2011: Ley 7/2022 from 2022, Ley 8/2026 from 2026
+        2025: [(0, "9", 0), ("12985.35", "11.65", "1168.68"), ("21068.60", "14.9", "2110.38"),
+               (35200, "18.4", "4215.96"), (60000, "22.5", "8779.16")],
+        2026: [(0, "8.75", 0), ("12985.35", "11.4", "1136.22"), ("21068.60", "14.65", "2057.71"),
+               (35200, "18.15", "4127.96"), (60000, "22.5", "8629.16")],
+    },
 }
 for _r in ("asturias", "madrid", "cataluna", "andalucia"):  # unchanged in 2026
     REGION_SCALES[_r][2026] = REGION_SCALES[_r][2025]
+REGION_SCALES["galicia"][2027] = REGION_SCALES["galicia"][2026]
 MINIMO_PERSONAL = {"state": 5550, "valencia": 6105, "asturias": 6105, "madrid": D("5956.65"), "cataluna": 5550,
-                   "andalucia": 5790}  # 2025/2026, under 65
+                   "andalucia": 5790, "galicia": 5789}  # 2025/2026, under 65
 
 BECKHAM_GENERAL = [(0, "24"), (600000, "47")]
 GDJ_RATE, GDJ_CAP = D("0.05"), 2000_00  # gastos de difícil justificación, 2025/2026
@@ -502,14 +509,47 @@ def exempt_from_130(con, s, year) -> bool:
     return inc > 0 and sum(x["base"] for x in prev if x["irpf"]) * 10 >= inc * 7
 
 
+def rate_130(con, s, year) -> tuple[D, str]:
+    """(rate in %, note that explains it). From 2027 art. 101.11 LIRPF gives 19 % if turnover was under 250 000 € or there was no
+    activity in the last year whose Renta deadline ended before the first 130 window opens: always year − 2.
+    Unknown turnover → 20 %: overpaying an advance is refunded in Modelo 100."""
+    if year < 2027:
+        return D(20), ""
+    ref = year - 2
+    start = s.get("activity_start") or s.get("reta_start") or ""
+    invoices, entered = sales(con, ref), (s.get("turnover") or {}).get(str(ref))
+    turnover = sum(x["base"] for x in invoices) if entered is None else entered
+    if start[:4] > str(ref) and not invoices and not turnover:
+        return D(19), _("Ставка {rate} %: в {ref} году у вас не было деятельности. Ставку авансов {year} года закон определяет по {ref} году. "
+                        "[[lirpf-101-11]]").format(rate=19, ref=ref, year=year)
+    if entered is None and not invoices:
+        return D(20), _("Ставка {rate} %: в gestor нет счетов за {ref} год, оборот неизвестен. Если он был меньше 250 000 €, положены 19 %: "
+                        "укажите в анкете оборот за {ref} год, даже если он был нулевым. Переплата вернётся через Renta. "
+                        "[[lirpf-101-11]]").format(rate=20, ref=ref)
+    if start:
+        start = min([start, *(x["date"] for x in invoices)])
+    if start[:4] == str(ref):
+        first, last = date.fromisoformat(start), date(ref, 12, 31)
+        turnover = cents(D(turnover) * last.timetuple().tm_yday / ((last - first).days + 1))
+        note = _("Ставка {rate} %: оборот за {ref} год в пересчёте на полный год — {turnover}; 19 % положены, если он меньше 250 000 €. "
+                 "[[lirpf-101-11,lirpf-101-11-anual]]")
+    else:
+        note = _("Ставка {rate} %: оборот за {ref} год — {turnover}; 19 % положены, если он меньше 250 000 €. [[lirpf-101-11]]")
+    origin = _("Оборот взят из счетов в gestor: проверьте, что внесены все счета за {ref} год.") if entered is None else \
+        _("Оборот за {ref} год взят из анкеты.")
+    rate = D(19) if turnover < 250000_00 else D(20)
+    return rate, f"{note} {origin}".format(rate=rate, ref=ref, turnover=fmt(turnover))
+
+
 def forms_130(con, s, year) -> list:
     out, prev7, neg19 = [], 0, 0
     red = low_income_reduction(con, s, year)
+    rate, rate_note = rate_130(con, s, year)
     for q in range(1, 5):
         n = net_ytd(con, year, quarter_end(year, q))
         c01, c02 = n["income"], n["exp"]["total"] + n["gdj"]
         c03 = c01 - c02
-        c04 = cents(D(max(c03, 0)) * D("0.2"))
+        c04 = pct(max(c03, 0), rate)
         c05 = prev7
         c06 = n["withheld"]
         c07 = c04 - c05 - c06
@@ -520,13 +560,13 @@ def forms_130(con, s, year) -> list:
         c17 = c19 = c14 - c15
         neg19 = neg19 - c15 + (-c19 if c19 < 0 and q < 4 else 0)
         prev7 += max(c07, 0)
-        notes = []
+        notes = [rate_note] if rate_note else []
         if c19 < 0:
             notes.append(_("Отрицательный результат: Q1–Q3 — a deducir в следующих кварталах; Q4 — negativa. Возврат — только через Modelo 100. [[rirpf-110]]"))
         out.append({"modelo": "130", "title": f"Pago fraccionado IRPF {q}T", "result": c19, "notes": notes, "boxes": [
             ("01", _("Ingresos computables correspondientes al conjunto de las actividades ejercidas (с 1 января)"), c01),
             ("02", _("Gastos fiscalmente deducibles correspondientes al conjunto de las actividades ejercidas (вкл. RETA, amortización, 5 % GDJ)"), c02),
-            ("03", "Rendimiento neto", c03), ("04", "20 por 100 del importe de la casilla 03", c04),
+            ("03", "Rendimiento neto", c03), ("04", f"{rate} por 100 del importe de la casilla 03", c04),
             ("05", "A deducir: De los trimestres anteriores", c05),
             ("06", _("Retenciones e ingresos a cuenta soportados (с 1 января)"), c06), ("07", "Pago fraccionado previo del trimestre", c07),
             ("12", "Suma de pagos fraccionados previos del trimestre", c12),
@@ -823,12 +863,12 @@ def is_annual(con, s, year, paid_202: int, projected_202: int = 0) -> dict:
 
 FORM_SOURCES = {
     "303": ["riva-71", "aeat-303-instr-2026", "liva-115"],
-    "130": ["rirpf-109", "rirpf-110", "lirpf-99"],
+    "130": ["rirpf-109", "rirpf-110", "lirpf-101-11", "lirpf-99"],
     "349": ["riva-79", "riva-81"],
     "347": ["rgat-33"],
     "390": ["riva-71", "aeat-390-instr", "aeat-390-dr-2025", "liva-108"],
     "100": ["lirpf-63", "lirpf-57", "lirpf-72", "cv-escala", "ast-escala", "mad-escala", "cat-escala", "and-escala",
-            "aeat-manual-renta-gastos"],
+            "gal-escala", "aeat-manual-renta-gastos"],
     "151": ["lirpf-93", "rirpf-114", "trlirnr-24", "trlirnr-25", "aeat-novedades-rd1008-2023", "orden-hfp-1338-2023",
             "aeat-manual-beckham"],
     "RETA": ["lgss-308", "orden-pjc-178-2025", "orden-pjc-297-2026", "rd2064-1995-46", "rd2064-1995-45", "tgss-importass-base"],
@@ -846,11 +886,11 @@ BOX_SOURCES = {
     ("303", "59"): ["liva-69", "aeat-303-instr-2026"], ("303", "120"): ["liva-69", "aeat-303-instr-2026"],
     ("303", "110"): ["liva-99"], ("303", "78"): ["liva-99"], ("303", "87"): ["liva-99"], ("303", "71"): ["liva-115"],
     ("130", "01"): ["lirpf-28"], ("130", "02"): ["lirpf-28", "rirpf-30", "lirpf-30-reta", "amort-simplificada"],
-    ("130", "04"): ["rirpf-110"], ("130", "06"): ["lirpf-101"], ("130", "13"): ["rirpf-110", "aeat-130-instr"],
+    ("130", "04"): ["rirpf-110", "lirpf-101-11"], ("130", "06"): ["lirpf-101"], ("130", "13"): ["rirpf-110", "aeat-130-instr"],
     ("130", "19"): ["rirpf-110"],
     ("100", "0186"): ["lirpf-30-reta"], ("100", "0208"): ["amort-simplificada"], ("100", "0222"): ["rirpf-30"],
     ("100", "0234"): ["lirpf-32"], ("100", "0545"): ["lirpf-63", "lirpf-57"],
-    ("100", "0546"): ["cv-escala", "ast-escala", "mad-escala", "cat-escala", "and-escala"],
+    ("100", "0546"): ["cv-escala", "ast-escala", "mad-escala", "cat-escala", "and-escala", "gal-escala"],
     ("100", "0599"): ["lirpf-101"],
     ("151", "B.03/B.04"): ["trlirnr-24", "dgt-v1112-25"], ("151", "G.19"): ["lirpf-93", "trlirnr-25"], ("151", "G.33"): ["rirpf-114"],
     ("RETA", "tramo"): ["orden-pjc-178-2025", "orden-pjc-297-2026", "lgss-308"],
@@ -924,7 +964,7 @@ def forms(con, s, year) -> list:
 
 
 REGION_SOURCES = {"valencia": "cv-escala", "asturias": "ast-escala", "madrid": "mad-escala", "cataluna": "cat-escala",
-                  "andalucia": "and-escala"}
+                  "andalucia": "and-escala", "galicia": "gal-escala"}
 
 
 def applicable(ids, s, year) -> list:
@@ -1026,7 +1066,7 @@ def calendar(con, s, year) -> list:
 
 MODELO_ABOUT = {  # one sentence: what this return is about, for someone who has never seen it
     "303": N_("IVA, начисленный клиентам, минус IVA из ваших расходов. Плюс — платите, минус — переносите на следующий квартал (после 4T можно вернуть)."),
-    "130": N_("Аванс IRPF: 20 % прибыли с 1 января минус авансы прошлых кварталов и удержания клиентов. Итог года считается в Renta."),
+    "130": N_("Аванс IRPF: 20 % прибыли с 1 января (с 2027 года 19 %, если оборот был меньше 250 000 €) минус авансы прошлых кварталов и удержания клиентов. Итог года считается в Renta."),
     "349": N_("Сведения, не налог: кому в ЕС вы оказали услуги без IVA и у кого из ЕС купили. Платить ничего не нужно."),
     "111": N_("IRPF, который вы удержали из чужих счетов (специалисты, администратор SL), — вы перечисляете его в AEAT."),
     "115": N_("19 %, которые вы удержали из аренды помещения, — вы перечисляете их в AEAT за арендодателя."),
@@ -1041,7 +1081,7 @@ MODELO_ABOUT = {  # one sentence: what this return is about, for someone who has
 
 DUTY_INFO = {  # modelo → (what it is, how often, rules that create the duty)
     "303": (N_("IVA за квартал"), N_("каждый квартал"), ["riva-71"]),
-    "130": (N_("Аванс IRPF: 20 % прибыли с 1 января"), N_("каждый квартал"), ["lirpf-99", "rirpf-109"]),
+    "130": (N_("Аванс IRPF: 20 % прибыли с 1 января (с 2027 года обычно 19 %)"), N_("каждый квартал"), ["lirpf-99", "rirpf-109", "lirpf-101-11"]),
     "349": (N_("Сведения об операциях с бизнесом из ЕС"), N_("в квартал, когда они были"), ["riva-79", "riva-81"]),
     "111": (N_("Удержания IRPF, которые сделали вы"), N_("каждый квартал"), ["lirpf-101", "rirpf-95", "rirpf-80"]),
     "115": (N_("Удержание 19 % с аренды помещения"), N_("каждый квартал"), ["rirpf-100", "rirpf-75"]),

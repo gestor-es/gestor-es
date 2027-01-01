@@ -173,7 +173,7 @@ def file_349(s: dict, f: dict) -> bytes:
 # Codes from the AEAT «Instrucciones de cumplimentación ejercicio 2023 y siguientes»: CCAA (página 1), tipo de renta
 # 10/12 and tipo de actividad 1 = emprendedora (hoja informativa), [22]/[23] and [31]/[32] = 50 % of the total each.
 # ponytail: [10] is always 1 (emprendedora, the visa this app targets); codes 2–4 need a settings field when a user has them.
-CCAA = {"andalucia": "01", "asturias": "03", "cataluna": "09", "madrid": "12", "valencia": "17"}
+CCAA = {"andalucia": "01", "asturias": "03", "cataluna": "09", "galicia": "11", "madrid": "12", "valencia": "17"}
 
 
 def file_151(s: dict, f: dict) -> bytes:

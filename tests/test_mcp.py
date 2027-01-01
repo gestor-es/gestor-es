@@ -137,6 +137,15 @@ class McpTest(unittest.TestCase):
         self.assertEqual(tuple(exp(base="34,01", vat_rate=21)), (3401, 714))
         self.assertIn("expected", call(self.g, "expense_save", date="2026-03-01", supplier="S", category="software", base=True)[1])
 
+    def test_turnover_round_trip(self):
+        self.assertIsNone(call(self.g, "profile_update", fields={"turnover": ["2025 0", "2026 48000.50"]})[1])
+        self.assertEqual(db.get_settings(self.con)["turnover"], {"2025": 0, "2026": 4800050})
+        text = call(self.g, "profile")[0]["fields"]["turnover"]
+        self.assertEqual(text, "2025 0.00\n2026 48000.50")
+        self.assertIsNone(call(self.g, "profile_update", fields={"turnover": text})[1])
+        self.assertEqual(db.get_settings(self.con)["turnover"], {"2025": 0, "2026": 4800050})
+        self.assertIn("19 %", call(self.g, "declaration", modelo="130", year=2027, period="1T")[0]["notes"][0])
+
     def test_changing_one_field_keeps_the_rest(self):
         eid = call(self.g, "expense_save", date="2026-03-02", supplier="Iberdrola", supplier_tax_id="A95758389", invoice_ref="F-7",
                    category="home", base="100", vat_rate=21, deductible_pct=7, vat_deductible_pct=7, withheld=5)[0]["id"]

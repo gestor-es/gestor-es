@@ -106,6 +106,7 @@ FIELDS_DOC = (
     "email, iban, phone; lang: en|ru|es; sex: H|M; iae: epígrafe, e.g. 763; kind: autonomo|sl; visa: " + "|".join(rules.VISAS) + "; "
     "activity_start (alta en Hacienda), reta_start, permit_until, censo_date, birth_date: YYYY-MM-DD; beckham_first_year, "
     "inicio_first_year, sl_first_profit_year: YYYY; residence: lines «YYYY-MM-DD region», region one of " + "|".join(rules.REGIONS) + "; "
+    "turnover: lines «YYYY amount», sales invoiced in that year without IVA, 0 if none; the 130 rate from 2027 depends on the year two years before; "
     "censo: space-separated obligations with ALTA in the certificado censal, of 303 130 111 115 roi; series: invoice number format, "
     "e.g. FACT-{YYYY}-{NNNNN}; activity_kind: profesional|empresarial; new_activity_irpf_7, tarifa_plana, sl_small_incn, "
     "sl_emergente: true|false; reta_base: euros; iva_carry, sl_200_cuotas: lines «YYYY amount»; irnr_paid: lines «YYYY 1T amount».")
@@ -213,6 +214,7 @@ def form(fields: dict) -> dict:
 
 def as_form(s: dict) -> dict:
     """The questionnaire in the shapes `profile_update` takes, so what `profile` returns can be written back unchanged."""
+    s = s | {"turnover": web.year_amounts_text(s["turnover"])}
     return s | {"residence": "\n".join(f"{r['from']} {r['region']}" for r in s["residence"]),
                 "reta_base": core.fmt_num(s["reta_base"]) if s.get("reta_base") else ""} | {
         k: web.year_amounts_text(s[k]) for k in ("iva_carry", "sl_200_cuotas", "irnr_paid")}
