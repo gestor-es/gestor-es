@@ -6,7 +6,7 @@
 - Renta 2025 por Internet: **08.04–30.06.2026**; domiciliación, hasta el **25.06.2026**. El modelo 151 es un servicio aparte, no el Renta WEB ordinario; **se admite Cl@ve**, y el certificado no es la única forma de acceso.
 - Para el modelo 303 del 4T de 2026 la AEAT ya publica expresamente el **01.02.2027**. Las demás fechas de 2027 que figuran abajo y que no están confirmadas por un calendario propio de la AEAT se marcan como calculadas; la fecha exacta de inicio de Renta 2026 en 2027 es **UNVERIFIED**.
 - Los modelos 303/130 se pueden generar como fichero de texto según el diseño de registro e importar en el formulario de la Sede. **No es CSV, ni PDF, ni un XML libre**, aunque lleve etiquetas de cierre `<T...>`.
-- Ficheros vigentes comprobados: **DR303e26v101.xlsx** para 2026; **DR303e25.xlsx** para 2025; **DR130e15v12.xls** para 2019 y ejercicios siguientes. El año que figura en el nombre de la especificación del 130 no significa que esté obsoleta.
+- Ficheros vigentes comprobados: **DR303e27.xlsx** para 2027 (comprobado el 01.01.2027); **DR303e26v101.xlsx** para 2026; **DR303e25.xlsx** para 2025; **DR130e15v12.xls** para 2019 y ejercicios siguientes. El año que figura en el nombre de la especificación del 130 no significa que esté obsoleta.
 - Pre303 es un servicio confirmado de cumplimentación previa del formulario. **No está confirmada** una API pública y documentada de Pre303 que permita a un programa de terceros calcular o presentar la declaración sin el formulario. La API del SII o de VERI*FACTU no sustituye la presentación del 303.
 - El NIE es suficiente para obtener un certificado FNMT español y para registrarse en Cl@ve, con la debida acreditación de la identidad. El pasaporte ruso y la TIE **no son DNIe**. Una SL presenta con el certificado electrónico de su representante o mediante un representante apoderado; no con el Cl@ve personal como sustituto del certificado de la SL.
 - Los estados «fichero creado», «formulario validado», «NRC obtenido», «declaración aceptada» e «impuesto pagado» son independientes. La presentación se acredita con el **justificante + CSV + fecha y hora de la AEAT**; la domiciliación exige comprobar después el cargo en cuenta.
@@ -176,6 +176,7 @@ En caso de cambio de domicilio, guardar por separado la fecha real del cambio de
 |---|---|---|
 | 303 de 2025 | [DR303e25.xlsx](https://sede.agenciatributaria.gob.es/static_files/Sede/Disenyo_registro/DR_300_399/archivos_25/DR303e25.xlsx), actualizada el 04.12.2025 | Pre303/formulario web con Importar; ancho fijo por páginas con `<T...>` |
 | 303 de 2026 | [DR303e26v101.xlsx](https://sede.agenciatributaria.gob.es/static_files/Sede/Disenyo_registro/DR_300_399/archivos_26/DR303e26v101.xlsx), actualizada el 28.01.2026 | Igual; dentro del libro la versión figura como `10.01`; no deducir el número de esquema del nombre del fichero |
+| 303 de 2027 | [DR303e27.xlsx](https://sede.agenciatributaria.gob.es/static_files/Sede/Disenyo_registro/DR_300_399/archivos_27/DR303e27.xlsx), «Ejercicio 2027 y siguientes», comprobada el 01.01.2027 | Igual; cambian posiciones de la página 03, véase la sección 5 |
 | 130 de 2025/2026 | [DR130e15v12.xls](https://sede.agenciatributaria.gob.es/static_files/Sede/Disenyo_registro/DR_100_199/archivos/DR130e15v12.xls), marzo de 2019, versión 1.2 | Formulario, Importar/Exportar `.130`; una página y envoltorio |
 | 111 | [dr111e16v18.xls](https://sede.agenciatributaria.gob.es/static_files/Sede/Disenyo_registro/DR_100_199/archivos/dr111e16v18.xls), mayo de 2021, para 2019+ | [Formulario electrónico con Importar](https://sede.agenciatributaria.gob.es/Sede/eu_es/ayuda/consultas-informaticas/presentacion-declaraciones-ayuda-tecnica/modelo-111/presentacion-electronica-modelo-111.html); ancho fijo con envoltorio |
 | 349 | [DR_Anexo_349.pdf](https://sede.agenciatributaria.gob.es/static_files/Sede/Disenyo_registro/DR_300_399/archivos_20/DR_Anexo_349.pdf), Orden HAC/174/2020, 2020+ | [Formulario ≤40 000 registros o presentación mediante fichero](https://sede.agenciatributaria.gob.es/Sede/iva/iva-operaciones-comercio-exterior/identificacion-realizar-operaciones-otros-empresarios-ue/modelo-349.html); tipo 1 declarante + tipo 2 operaciones/rectificaciones |
@@ -354,6 +355,22 @@ En DID: SWIFT-BIC, posición 12/11; IBAN, 23/34; banco, 57/70; dirección, 127/3
 Tipo del 303: `I` ingreso, `U` domiciliación, `C` compensación, `D` devolución, `N` sin actividad/resultado cero, `G`/`V` CCT, `X` devolución por transferencia al extranjero. Para una rectificativa con `[71]<0` y `[111]>0`, el DR exige determinar el tipo por la parte de `[71]` que no corresponde a `[111]`; no se debe elegir el tipo solo por el signo de `[71]`.
 
 Estos desplazamientos corresponden **solo a DR303e26v101**. Para 2025 se usan las hojas correspondientes de DR303e25. Aquí no se ha generado ni importado en la Sede un fichero de prueba real; la estructura indicada se ha extraído de los libros oficiales, no de una muestra aceptada por el servidor.
+
+**Cambios de DR303e27 respecto a DR303e26v101.** Se han comparado los dos libros campo por campo. La longitud de cada página es la misma, y en DP30301 y DP303DID no se mueve ningún campo que rellene gestor.
+
+| Campo | 2026 | 2027 |
+|---|---|---|
+| DP30301: reservado | 1036/521, espacios | 1036/1 Num, `0`; 1037/520, espacios |
+| DP30303: reservado | — | 357/17 Num, ceros |
+| DP30303: 70 / 109 / 112 | 357/17; 374/17; 391/17 | 374/17; 391/17; 408/17 |
+| DP30303: 71 | 408/17 | 425/17 |
+| DP30303: sin actividad | 425/1 | 442/1 |
+| DP30303: reservado | — | 443/84 Num, ceros |
+| DP30303: bloque de la rectificativa | 426–459 | 527–560, más los importes A y B, solo para dar de baja una domiciliación, en 561/17 y 578/17 |
+| DP30303: reservado | 460/546, espacios | 595/17 Num, ceros; 612/394, espacios |
+| DP30304: reservado | 387/600, espacios | 387/17 Num, ceros; 404/583, espacios |
+
+El libro no explica para qué sirven los campos reservados nuevos. Los `Num` se rellenan con ceros porque las reglas de cumplimentación del libro (nota 2 en DP30301, nota 1 en DP30303 y DP30304) solo admiten números en ellos. De los indicadores 109–130 solo cambia la nota del 130, que ya no menciona los periodos mensuales 01 y 02; en un trimestre sigue siendo `0`.
 
 ### 6. Aceptación, rectificación y pagos
 

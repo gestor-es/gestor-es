@@ -8,7 +8,7 @@
 - Renta 2025 online: **08.04–30.06.2026**. Domiciliación: until **25.06.2026**. Modelo 151 is a separate service. It is not the ordinary Renta WEB. **Cl@ve is accepted**, and the certificate is not the only way to access it.
 - For modelo 303 for 4T 2026 the AEAT already publishes **01.02.2027** explicitly. The other 2027 dates below that are not confirmed by an AEAT calendar of their own are marked as calculated. The exact start date of Renta 2026 in 2027 is **UNVERIFIED**.
 - Modelos 303/130 can be generated as a text file according to the record layout (diseño de registro) and imported into the Sede form. **It is not CSV, not PDF and not free-form XML**, even though it has closing tags `<T...>`.
-- Current files checked: **DR303e26v101.xlsx** for 2026; **DR303e25.xlsx** for 2025; **DR130e15v12.xls** for 2019 and later ejercicios. The year in the name of the 130 specification does not mean that the specification is obsolete.
+- Current files checked: **DR303e27.xlsx** for 2027 (checked on 01.01.2027); **DR303e26v101.xlsx** for 2026; **DR303e25.xlsx** for 2025; **DR130e15v12.xls** for 2019 and later ejercicios. The year in the name of the 130 specification does not mean that the specification is obsolete.
 - Pre303 is a confirmed service for pre-filling the form. A public, documented Pre303 API that lets a third-party program calculate or file the return without the form is **not confirmed**. The SII or VERI*FACTU API does not replace filing the 303.
 - The NIE is enough to obtain a Spanish FNMT certificate and to register in Cl@ve, with proper proof of identity. The Russian passport and the TIE **are not DNIe**. An SL files with the electronic certificate of its representative or through an authorised representative. It does not file with a personal Cl@ve as a substitute for the SL's certificate.
 - The states «file created», «form validated», «NRC obtained», «return accepted» and «tax paid» are independent. Filing is proven by the **justificante + CSV + AEAT date and time**. With domiciliación you must check the debit to the account afterwards.
@@ -178,6 +178,7 @@ If the domicile changes, store separately the actual date of the change of domic
 |---|---|---|
 | 303 of 2025 | [DR303e25.xlsx](https://sede.agenciatributaria.gob.es/static_files/Sede/Disenyo_registro/DR_300_399/archivos_25/DR303e25.xlsx), updated on 04.12.2025 | Pre303/web form with Importar; fixed width by pages with `<T...>` |
 | 303 of 2026 | [DR303e26v101.xlsx](https://sede.agenciatributaria.gob.es/static_files/Sede/Disenyo_registro/DR_300_399/archivos_26/DR303e26v101.xlsx), updated on 28.01.2026 | Same; inside the workbook the version is shown as `10.01`; do not infer the schema number from the file name |
+| 303 of 2027 | [DR303e27.xlsx](https://sede.agenciatributaria.gob.es/static_files/Sede/Disenyo_registro/DR_300_399/archivos_27/DR303e27.xlsx), «Ejercicio 2027 y siguientes» (2027 and later), checked on 01.01.2027 | Same; positions on page 03 change, see section 5 |
 | 130 of 2025/2026 | [DR130e15v12.xls](https://sede.agenciatributaria.gob.es/static_files/Sede/Disenyo_registro/DR_100_199/archivos/DR130e15v12.xls), March 2019, version 1.2 | Form, Importar/Exportar `.130`; one page and wrapper |
 | 111 | [dr111e16v18.xls](https://sede.agenciatributaria.gob.es/static_files/Sede/Disenyo_registro/DR_100_199/archivos/dr111e16v18.xls), May 2021, for 2019+ | [Electronic form with Importar](https://sede.agenciatributaria.gob.es/Sede/eu_es/ayuda/consultas-informaticas/presentacion-declaraciones-ayuda-tecnica/modelo-111/presentacion-electronica-modelo-111.html); fixed width with wrapper |
 | 349 | [DR_Anexo_349.pdf](https://sede.agenciatributaria.gob.es/static_files/Sede/Disenyo_registro/DR_300_399/archivos_20/DR_Anexo_349.pdf), Orden HAC/174/2020, 2020+ | [Form ≤40 000 records or filing by file](https://sede.agenciatributaria.gob.es/Sede/iva/iva-operaciones-comercio-exterior/identificacion-realizar-operaciones-otros-empresarios-ue/modelo-349.html); type 1 filer + type 2 transactions/corrections |
@@ -356,6 +357,22 @@ In DID: SWIFT-BIC, position 12/11; IBAN, 23/34; bank, 57/70; address, 127/35; ci
 303 type: `I` payment, `U` domiciliación, `C` offset, `D` refund, `N` no activity/zero result, `G`/`V` CCT, `X` refund by transfer abroad. For a rectificativa with `[71]<0` and `[111]>0`, the DR requires determining the type from the part of `[71]` that does not correspond to `[111]`. Do not choose the type only from the sign of `[71]`.
 
 These offsets apply **only to DR303e26v101**. For 2025 use the corresponding sheets of DR303e25. No real test file was generated or imported into the Sede here. The structure given was extracted from the official workbooks, not from a sample accepted by the server.
+
+**Changes in DR303e27 compared with DR303e26v101.** Both workbooks were compared field by field. Every page keeps its length, and on DP30301 and DP303DID no field that gestor fills in moves.
+
+| Field | 2026 | 2027 |
+|---|---|---|
+| DP30301: reserved | 1036/521, spaces | 1036/1 Num, `0`; 1037/520, spaces |
+| DP30303: reserved | — | 357/17 Num, zeroes |
+| DP30303: 70 / 109 / 112 | 357/17; 374/17; 391/17 | 374/17; 391/17; 408/17 |
+| DP30303: 71 | 408/17 | 425/17 |
+| DP30303: no activity (sin actividad) | 425/1 | 442/1 |
+| DP30303: reserved | — | 443/84 Num, zeroes |
+| DP30303: rectificativa block | 426–459 | 527–560, plus amounts A and B, used only to cancel a direct debit, at 561/17 and 578/17 |
+| DP30303: reserved | 460/546, spaces | 595/17 Num, zeroes; 612/394, spaces |
+| DP30304: reserved | 387/600, spaces | 387/17 Num, zeroes; 404/583, spaces |
+
+The workbook does not say what the new reserved fields are for. The `Num` ones are filled with zeroes because the filling rules of the workbook (note 2 on DP30301, note 1 on DP30303 and DP30304) only allow digits in them. Of indicators 109–130 only the note of 130 changes: it no longer mentions the monthly periods 01 and 02. For a quarter it is still `0`.
 
 ### 6. Acceptance, correction and payments
 

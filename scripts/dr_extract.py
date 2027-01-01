@@ -14,8 +14,8 @@ import xml.etree.ElementTree as ET
 NS = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main",
       "r": "http://schemas.openxmlformats.org/officeDocument/2006/relationships"}
 CONST = re.compile(r'^(?:Constante\s*)?"([^"]*)"(?:\.?\s*Nota \d+\.?)?\.?$')
-BOX = re.compile(r"\[\s*(\d{2,3})\s*\]")
-OWN = re.compile(r"[^\]\s] - \[\s*(\d{2,3})\s*\]")  # 130: «Directa - [03] … ([01] - [02])»; else (303) the last one
+OWN = re.compile(r"[^\]\s] - \[\s*(\d{2,3})\s*\]")  # 130: «Directa - [03] … ([01] - [02])»
+LAST = re.compile(r"\[\s*(\d{2,3})\s*\]\s*$")  # 303, 151: «… - Cuota [29]»; a number elsewhere only mentions another casilla
 
 
 def sheets(path):
@@ -43,6 +43,11 @@ def sheets(path):
         yield sh.get("name"), rows
 
 
+def box(desc: str) -> str | None:
+    m = OWN.search(desc) or LAST.search(desc)
+    return m.group(1) if m else None
+
+
 def page(rows):
     head = next((r for r in rows if any(v.startswith("Posic") for v in r.values())), None)
     if not head:
@@ -61,10 +66,10 @@ def page(rows):
             continue
         content = r.get(col.get("Contenido", ""), "")
         desc = r.get(desc_col, "") if desc_col else ""
-        m, boxes, own = CONST.match(content), BOX.findall(desc), OWN.search(desc)
+        m = CONST.match(content)
         fields.append({"pos": int(float(pos)), "len": int(float(ln)), "type": r.get(col["Tipo"], ""), "desc": desc,
                        "const": m.group(1) if m else None, "content": content,
-                       "box": own.group(1) if own else (boxes[-1] if boxes else None)})
+                       "box": box(desc)})
     if not fields:
         return None
     end = max(f["pos"] + f["len"] - 1 for f in fields)

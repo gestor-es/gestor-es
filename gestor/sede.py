@@ -85,6 +85,12 @@ def record(page: dict, values: dict) -> str:
     return rec
 
 
+def position(page: dict, desc: str) -> int:
+    """Position of the only field with this description: flags have no casilla and move between years."""
+    (pos,) = [f["pos"] for f in page["fields"] if f["desc"] == desc]
+    return pos
+
+
 def wrap(modelo: str, year: int, period: str, nif: str, pages: list[str]) -> bytes:
     head = f"<T{modelo}0{year}{period}0000><AUX>{' ' * 70}{PROGRAM}{' ' * 4}{nif.ljust(9)[:9]}{' ' * 213}</AUX>"
     return (head + "".join(pages) + f"</T{modelo}0{year}{period}0000>").encode("iso-8859-1")
@@ -116,11 +122,14 @@ def file_130(s: dict, f: dict) -> bytes:
 
 # ---------- 303 ----------
 
+DR303_YEARS = (2026, 2027)  # fields move between years: add gestor/dr/303-<year>.json and check it before adding the year here
+
+
 def file_303(s: dict, f: dict) -> bytes:
-    if f["year"] != DR303_YEAR:
-        raise ValueError(_("формат 303 есть только для {year} года; для {other} нужен свой diseño de registro")
-                         .format(year=DR303_YEAR, other=f["year"]))
-    pages = spec(f"303-{DR303_YEAR}")["pages"]
+    if f["year"] not in DR303_YEARS:
+        raise ValueError(_("формат 303 есть только для этих лет: {years}; для {other} нужен свой diseño de registro")
+                         .format(years=", ".join(map(str, DR303_YEARS)), other=f["year"]))
+    pages = spec(f"303-{f['year']}")["pages"]
     c, q = dict(f["c"]), f["period"]
     last = q == "4T"
     r = c.get("71", 0)
@@ -131,7 +140,7 @@ def file_303(s: dict, f: dict) -> bytes:
                115: "2" if last else " ", 116: "2" if last else " ",                 # prorrata especial (Nota 6)
                117: "2", 127: "2", 128: "2" if last else "0", 129: "0", 130: "0"})   # concurso, SII, 390, volumen, gasóleo
     p3 = {**c, "65": "10000",                                                        # 100 % atribuible al Estado
-          425: "X" if not any(c.values()) else " "}                                  # sin actividad
+          position(pages["DP30303"], "Declaración Sin actividad"): "X" if not any(c.values()) else " "}
     iban, sepa = refund_account(s) if kind == "D" else ("", "0")                     # DID only for a refund
     recs = [record(pages["DP30301"], p1), record(pages["DP30303"], p3), record(pages["DP303DID"], {23: iban, 194: sepa})]
     return wrap("303", f["year"], q, nif(s), recs)
@@ -200,11 +209,10 @@ def file_151(s: dict, f: dict) -> bytes:
 
 
 BUILDERS = {"130": file_130, "303": file_303, "349": file_349, "151": file_151}
-DR303_YEAR = 2026  # the 303 changes casillas every year: add gestor/dr/303-<year>.json when the AEAT publishes it
 
 
 def available(f: dict) -> bool:
-    return f["modelo"] in BUILDERS and (f["modelo"] != "303" or f["year"] == DR303_YEAR)
+    return f["modelo"] in BUILDERS and (f["modelo"] != "303" or f["year"] in DR303_YEARS)
 
 
 def filename(s: dict, f: dict) -> str:

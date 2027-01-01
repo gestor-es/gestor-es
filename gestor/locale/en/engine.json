@@ -180,7 +180,7 @@
  "{field}: отрицательное значение в поле без знака": "{field}: a negative value in an unsigned field",
  "{field}: «{value}» не помещается в {width} знаков": "{field}: «{value}» does not fit in {width} characters",
  "запись {length} знаков вместо {expected}": "the record has {length} characters instead of {expected}",
- "формат 303 есть только для {year} года; для {other} нужен свой diseño de registro": "the 303 format exists only for {year}; {other} needs its own diseño de registro",
+ "формат 303 есть только для этих лет: {years}; для {other} нужен свой diseño de registro": "the 303 format exists only for {years}; {other} needs its own diseño de registro",
  "NIF/NIE в настройках длиннее 9 знаков": "The NIF/NIE in the settings is longer than 9 characters",
  "Для 349 нужно имя латиницей, как в NIE: «Apellidos, Nombre» в настройках": "The 349 needs the name in Latin letters, as in the NIE: «Apellidos, Nombre» in the settings",
  "349: у «{who}» нужны название латиницей и NIF-IVA страны ЕС с префиксом, например IE6388047V": "349: «{who}» needs a name in Latin letters and an EU NIF-IVA with the country prefix, for example IE6388047V",
